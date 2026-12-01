@@ -12,7 +12,7 @@
 body{margin:0;background:#F3EDE3}
 </style>
 <script src="assets/3bef27f4f2b7e1cb057c807c8fda8364.js"></script>
-<script src="assets/00defff399ab76383b6b0d6d81833202.js"></script>
+<script src="assets/ea86d552322a5e31c52313b2b8f2a25c.js"></script>
 <script src="morphdom-umd.min.js"></script>
 <script src="dc-lite.js"></script>
 </head>
@@ -286,7 +286,7 @@ body{margin:0;background:#F3EDE3}
         <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
           <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 19px; letter-spacing: 0.12em; color: {{wine}}">3D JOINT MODEL</span>
           <h2 style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: clamp(28px, 3.6vw, 42px); font-weight: 700; letter-spacing: 0.02em">一個關節動，<br>整條鏈都在動</h2>
-          <p style="margin: 0; color: #6E5A55; font-weight: 300; max-width: 30em">互動 3D 骨骼模型：拉動滑桿或播放動作模式（划船、臥推、肩推、引體向上、深蹲、骨盆旋轉），看相鄰關節怎麼跟著動；點任何一條肌肉，看它是主動肌（向心）還是被拉長（離心）。</p>
+          <p style="margin: 0; color: #6E5A55; font-weight: 300; max-width: 30em">互動 3D 骨骼模型：拉動滑桿或播放動作模式（划船、臥推、肩推、引體向上、深蹲、骨盆旋轉、前臂旋前旋後與鎖螺絲），看相鄰關節怎麼跟著動；點任何一條肌肉，看它是主動肌（向心）還是被拉長（離心）。</p>
           <div>
             <a href="https://claude.ai/artifact/WkQZCcTd5ZA5wsBW99obUf" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; border: 1px solid {{wine}}; background: {{wine}}; border-radius: 2px; padding: 0 22px; min-height: 46px; font-size: 14px; letter-spacing: 0.16em; text-decoration: none; color: #F3EDE3">打開 3D 模型</a>
           </div>
@@ -492,6 +492,27 @@ body{margin:0;background:#F3EDE3}
                           <sc-for list="{{t.res.extra}}" as="x" hint-placeholder-count="2">
                             <span style="font-size: 13px; color: #6E5A55">{{x.k}}：{{x.v}}</span>
                           </sc-for>
+                          <sc-if value="{{t.res.hasInterp}}" hint-placeholder-val="{{ true }}">
+                            <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid rgba(42,26,28,0.12)">
+                              <span style="font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 17px; font-weight: 700; color: {{wine}}">哪一側比較好・可能是哪些肌肉</span>
+                              <p style="margin: 0; font-size: 14px; line-height: 1.7; color: #2A1A1C">{{t.res.interpSummary}}</p>
+                              <sc-if value="{{t.res.hasNote}}" hint-placeholder-val="{{ false }}">
+                                <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #6E5A55">{{t.res.interpNote}}</p>
+                              </sc-if>
+                              <sc-for list="{{t.res.interpGroups}}" as="g" hint-placeholder-count="2">
+                                <div style="display: flex; flex-direction: column; gap: 4px">
+                                  <strong style="font-size: 14px; font-weight: 700; color: #2A1A1C">{{g.title}}</strong>
+                                  <sc-for list="{{g.items}}" as="m" hint-placeholder-count="2">
+                                    <span style="font-size: 13px; line-height: 1.6; color: #2A1A1C; padding-left: 12px; border-left: 2px solid {{wine}}">{{m.t}}</span>
+                                  </sc-for>
+                                </div>
+                              </sc-for>
+                              <sc-if value="{{t.res.hasChain}}" hint-placeholder-val="{{ false }}">
+                                <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #6E5A55">連帶影響：{{t.res.interpChain}}</p>
+                              </sc-if>
+                              <span style="font-size: 12px; color: #6E5A55; line-height: 1.6">依教練的關節耦合資料（動作反查、筋膜鏈）自動列出候選肌肉，實際原因仍要由教練觸診與徒手測試確認。</span>
+                            </div>
+                          </sc-if>
                           <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
                             <img src="{{t.res.snapL}}" alt="{{t.res.labelL}}最大時的骨架截圖" style="display: block; width: 100%; height: auto; background: #000000">
                             <img src="{{t.res.snapR}}" alt="{{t.res.labelR}}最大時的骨架截圖" style="display: block; width: 100%; height: auto; background: #000000">
@@ -543,6 +564,7 @@ body{margin:0;background:#F3EDE3}
                     <strong style="flex: 1 1 180px; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 18px; font-weight: 700">{{r.num}} {{r.name}}</strong>
                     <span style="flex: 0 0 auto; font-size: 15px; color: #2A1A1C">{{r.labelL}} {{r.left}}・{{r.labelR}} {{r.right}}・左右差 {{r.diff}}</span>
                     <span style="flex: 0 0 auto; font-size: 13px; font-weight: 500; padding: 4px 10px; background: {{r.chipBg}}; color: {{r.chipColor}}; border: 1px solid {{r.chipBorder}}">{{r.verdict}}</span>
+                    <span style="flex: 1 1 100%; font-size: 13px; line-height: 1.6; color: #6E5A55">{{r.interpSummary}}</span>
                   </div>
                 </sc-for>
               </div>
@@ -980,7 +1002,11 @@ class Component extends DCLogic {
       if (!r) { return null; }
       return Object.assign({ labelL: r.labels[0], labelR: r.labels[1], left: r.left + '°', right: r.right + '°', diff: r.diff + '°',
         verdict: r.verdict, snapL: r.snapL, snapR: r.snapR,
-        extra: (r.extra || []).map(function (x) { return { k: x[0], v: x[1] }; }) }, chipFor(r.level));
+        extra: (r.extra || []).map(function (x) { return { k: x[0], v: x[1] }; }),
+        interpSummary: (r.interp && r.interp.summary) || '', hasInterp: !!(r.interp && r.interp.summary),
+        interpGroups: ((r.interp && r.interp.groups) || []).map(function (g) { return { title: g.title, items: g.items.map(function (x) { return { t: x }; }) }; }),
+        interpChain: (r.interp && r.interp.chain) || '', interpNote: (r.interp && r.interp.note) || '',
+        hasChain: !!(r.interp && r.interp.chain), hasNote: !!(r.interp && r.interp.note) }, chipFor(r.level));
     };
     var testCards = TEST_LIST.map(function (v) {
       var myUrl = rec[v.id] || '';
@@ -997,7 +1023,7 @@ class Component extends DCLogic {
             onProgress: function (p, msg) { setAna(v.id, { p: p, msg: msg }); }
           }).then(function (r) {
             var keep = { labels: r.labels, left: r.left, right: r.right, diff: r.diff, level: r.level, verdict: r.verdict,
-              extra: r.extra, snapL: r.snapL, snapR: r.snapR };
+              extra: r.extra, snapL: r.snapL, snapR: r.snapR, interp: r.interp };
             setAna(v.id, { busy: false, res: keep });
           }).catch(function (e) {
             setAna(v.id, { busy: false, err: (e && e.message) || '未知錯誤' });

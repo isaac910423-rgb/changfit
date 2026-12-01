@@ -172,6 +172,82 @@
     return mag.map(function (m, i2) { return m * sign[i2]; });
   }
 
+  // ===== 肌肉判讀規則 =====
+  // 依據：教練《關節耦合 3D 模型資料彙整》第二部分「動作反查」與第三部分「筋膜鏈」。
+  // 主動測試做不到某一側時，常見兩種可能：
+  //   ① 做這個動作的肌肉（主動肌）出力不足或控制不好；
+  //   ② 動作時被拉長的那一群肌肉太緊（反方向動作的肌肉）。
+  // 「同側」= 動作較差的那一側，「對側」= 另一側。僅供教練進一步觸診與徒手測試參考。
+  var MUSCLE_RULES = {
+    'test-sidebend': {
+      move: '側彎',
+      weak: [['同側', '腰方肌、豎脊肌（軀幹同側側屈 主要）；腹外斜肌、腹內斜肌（次要）']],
+      tight: [['對側', '腰方肌、豎脊肌、腹外斜肌、腹內斜肌（反方向側屈，彎過去時被拉長）'], ['對側', '背闊肌（輔助側屈，手臂固定時會限制軀幹往另一邊彎）']],
+      chain: '側線 LS：對側腰方肌＋同側臀中肌、內收肌負責中軸穩定；坐姿骨盆若跟著傾斜，可能是腰方肌或髖側邊在代償。'
+    },
+    'test-trot': {
+      move: '旋轉',
+      weak: [['同側', '腹內斜肌（軀幹同側旋轉 主要）'], ['對側', '腹外斜肌（軀幹對側旋轉 主要）'], ['同側', '豎脊肌（輔助）']],
+      tight: [['同側', '腹外斜肌（被拉長）'], ['對側', '腹內斜肌（被拉長）']],
+      chain: '前旋轉鏈 AOS：腹外斜肌＋對側腹內斜肌＋內收肌；後旋轉鏈 POS：背闊肌＋對側臀大肌。骨盆若跟著轉，代表胸椎本身轉得少、由骨盆代償。'
+    },
+    'test-pelvis-rot': {
+      move: '骨盆旋轉',
+      note: '腳固定、骨盆往某一側轉 = 那一側髖內旋＋另一側髖外旋。',
+      weak: [['同側', '臀小肌、闊筋膜張肌（髖內旋 主要）；臀中肌、恥骨肌、內收短肌、內收長肌（次要）'], ['對側', '臀大肌、閉孔內肌、閉孔外肌、孖上／孖下肌、股方肌、梨狀肌（髖外旋 主要）']],
+      tight: [['同側', '臀大肌、梨狀肌、閉孔內／外肌、孖肌、股方肌（髖外旋肌，內旋時被拉長）'], ['對側', '臀小肌、闊筋膜張肌、內收肌群（髖內旋肌，外旋時被拉長）']],
+      chain: '後旋轉鏈 POS：背闊肌＋對側臀大肌；轉骨盆時膝蓋若往內倒，代表旋轉跑到膝蓋而不是髖關節。'
+    },
+    'test-pelvis-shift': {
+      move: '骨盆橫移',
+      note: '腳固定、骨盆往某一側移 = 那一側髖內收＋另一側髖外展。',
+      weak: [['同側', '內收肌群：股薄肌、恥骨肌、內收短肌、內收長肌、大收肌（髖內收 主要）'], ['對側', '臀中肌、臀小肌、闊筋膜張肌（髖外展 主要，負責把骨盆推過去）']],
+      tight: [['同側', '臀中肌、臀小肌、闊筋膜張肌（髖外展肌，內收時被拉長）'], ['對側', '內收肌群（外展時被拉長）']],
+      chain: '側線 LS（單腳中軸動態穩定）：對側腰方肌 → 同側臀中肌、臀小肌、內收長肌、大收肌、腰大肌。重心轉移到這一側的能力不好，常和這條鏈有關。'
+    },
+    'test-abd': {
+      move: '肩外展',
+      weak: [['同側', '三角肌中束、棘上肌（肩外展 主要）'], ['同側', '上斜方肌、前鋸肌下部（肩胛上轉 主要）；下斜方肌（次要）']],
+      tight: [['同側', '胸大肌（胸骨部）、背闊肌、大圓肌（肩內收，舉手時被拉長）'], ['同側', '胸小肌、菱形肌、提肩胛肌（肩胛下轉；胸小肌也會讓肩胛前傾）']],
+      chain: '手舉到最高需要肩胛上轉與後傾（前鋸肌下部、下斜方肌）；若肩胛前傾（胸小肌太緊），常見舉不高或聳肩代償。'
+    }
+  };
+  var CN = { L: '左', R: '右' };
+  function interpret(testId, out, rule) {
+    var mr = MUSCLE_RULES[testId];
+    if (!mr) return null;
+    var worse = null;
+    if (out.diff > rule.diffOk) worse = out.left < out.right ? 'L' : 'R';
+    var below = [];
+    if (rule.std) { if (out.left < rule.std) below.push('L'); if (out.right < rule.std) below.push('R'); }
+    var sides = worse ? [worse] : below;
+    if (!sides.length) {
+      var sm = '左右' + mr.move + '大致對稱（差 ' + out.diff + '°，在 ' + rule.diffOk + '° 以內）';
+      if (out.diff >= 1) sm += '，' + (out.left > out.right ? '左' : '右') + '側稍好';
+      sm += '，不判讀特定肌肉。';
+      if (testId === 'test-sidebend') {
+        var pm = Math.max(out.pelL || 0, out.pelR || 0);
+        if (pm > 4) sm += '不過往' + ((out.pelL || 0) > (out.pelR || 0) ? '左' : '右') + '彎時骨盆傾斜 ' + r1(pm) + '°，骨盆有跟著代償，可看腰方肌與髖側邊。';
+      }
+      return { summary: sm, groups: [], chain: '', note: '' };
+    }
+    var groups = [];
+    sides.forEach(function (sd) {
+      var other = sd === 'L' ? 'R' : 'L';
+      var name = function (rel) { return CN[rel === '同側' ? sd : other] + '側 '; };
+      groups.push({ title: CN[sd] + '側' + mr.move + '較差：可能出力不足', items: mr.weak.map(function (w) { return name(w[0]) + w[1]; }) });
+      groups.push({ title: CN[sd] + '側' + mr.move + '較差：可能太緊', items: mr.tight.map(function (w) { return name(w[0]) + w[1]; }) });
+    });
+    var summary;
+    if (worse) summary = CN[worse] + '側' + mr.move + '比' + CN[worse === 'L' ? 'R' : 'L'] + '側少 ' + out.diff + '°，' + CN[worse === 'L' ? 'R' : 'L'] + '側做得比較好。';
+    else summary = '兩側差不多，但' + below.map(function (b) { return CN[b]; }).join('、') + '側未達標準 ' + rule.std + '°。';
+    if (testId === 'test-sidebend' && worse) {
+      var pw = worse === 'L' ? out.pelL : out.pelR;
+      if (pw > 4) summary += '往' + CN[worse] + '彎時骨盆傾斜 ' + r1(pw) + '°，骨盆有跟著代償。';
+    }
+    return { summary: summary, groups: groups, chain: mr.chain, note: mr.note || '' };
+  }
+
   function compute(K, t, testId) {
     var rule = RULES[testId]; var flip = rule.view === 'back' ? 1 : -1;
     var sh = lrByX(clean(series(K, 'l_sh')), clean(series(K, 'r_sh')));
@@ -185,6 +261,7 @@
       iL = argmax(a); iR = argmin(a);
       out.left = a[iL]; out.right = -a[iR];
       out.extra = [['左彎時骨盆傾斜', r1(Math.abs(pel[iL])) + '°'], ['右彎時骨盆傾斜', r1(Math.abs(pel[iR])) + '°']];
+      out.pelL = Math.abs(pel[iL]); out.pelR = Math.abs(pel[iR]);
       out.labels = ['左側彎', '右側彎'];
     } else if (rule.kind === 'trot' || rule.kind === 'prot') {
       var A, B, len, cue;
@@ -257,6 +334,7 @@
     if (rule.note) out.extra = (out.extra || []).concat([['注意', rule.note]]);
     out.level = level; out.verdict = text;
     out.left = r1(out.left); out.right = r1(out.right); out.diff = r1(out.diff);
+    out.interp = interpret(testId, out, rule);
     return out;
   }
 
@@ -340,5 +418,5 @@
     return res;
   }
 
-  window.IsaacPose = { analyze: analyze, compute: compute, rules: RULES, version: '2026-11-20' };
+  window.IsaacPose = { analyze: analyze, compute: compute, interpret: interpret, muscleRules: MUSCLE_RULES, rules: RULES, version: '2026-12-02' };
 })();
