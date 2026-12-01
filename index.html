@@ -12,7 +12,7 @@
 body{margin:0;background:#F3EDE3}
 </style>
 <script src="assets/3bef27f4f2b7e1cb057c807c8fda8364.js"></script>
-<script src="assets/ea86d552322a5e31c52313b2b8f2a25c.js"></script>
+<script src="assets/29f3f16db08eaac0761f489e9c3d67e8.js"></script>
 <script src="morphdom-umd.min.js"></script>
 <script src="dc-lite.js"></script>
 </head>
@@ -488,7 +488,10 @@ body{margin:0;background:#F3EDE3}
                               <span style="font-family: 'Cormorant Garamond', serif; font-size: 34px; font-weight: 600; line-height: 1.1; color: #2A1A1C">{{t.res.diff}}</span>
                             </div>
                           </div>
-                          <span style="align-self: flex-start; font-size: 14px; font-weight: 500; padding: 6px 12px; background: {{t.res.chipBg}}; color: {{t.res.chipColor}}; border: 1px solid {{t.res.chipBorder}}">{{t.res.verdict}}</span>
+                          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+                            <span style="font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 20px; font-weight: 700; color: {{wine}}">評分 {{t.res.score}}</span>
+                            <span style="font-size: 14px; font-weight: 500; padding: 6px 12px; background: {{t.res.chipBg}}; color: {{t.res.chipColor}}; border: 1px solid {{t.res.chipBorder}}">{{t.res.verdict}}</span>
+                          </div>
                           <sc-for list="{{t.res.extra}}" as="x" hint-placeholder-count="2">
                             <span style="font-size: 13px; color: #6E5A55">{{x.k}}：{{x.v}}</span>
                           </sc-for>
@@ -546,11 +549,12 @@ body{margin:0;background:#F3EDE3}
               <sc-for list="{{scoreAreas}}" as="a" hint-placeholder-count="4">
                 <div style="background: #FBF8F2; padding: 22px; display: flex; flex-direction: column; gap: 6px">
                   <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.2em; color: #6E5A55">{{a.name}}</span>
-                  <span style="font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 38px; font-weight: 500; line-height: 1.1; color: {{wine}}">— <span style="font-size: 16px; color: #6E5A55">/ 5</span></span>
+                  <span style="font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 38px; font-weight: 500; line-height: 1.1; color: {{wine}}">{{a.score}} <span style="font-size: 16px; color: #6E5A55">/ 5</span></span>
+                  <span style="font-size: 12px; color: #6E5A55">{{a.from}}</span>
                 </div>
               </sc-for>
             </div>
-            <p style="margin: 0; color: #6E5A55; font-size: 14px; font-weight: 300">每個動作 0～5 分，滿分 5 分。0 分代表動作誘發疼痛，5 分代表標準完成；1～4 分的判定標準由教練提供。</p>
+            <p style="margin: 0; color: #6E5A55; font-size: 14px; font-weight: 300">每個動作 1～5 分。5 分：左右對稱且達標準；4 分：輕微不對稱或未達標準 10° 以內；3 分：明顯不對稱或未達標準 10～20°；2 分：左右差很大或未達標準超過 20°；1 分：做不出動作或動作時疼痛（請自評或由教練判定）。部位分數取該部位測試中最低的一項。</p>
 
             <!-- 動作測試的自動角度分析結果 -->
             <div style="display: flex; flex-direction: column; gap: 12px">
@@ -562,7 +566,7 @@ body{margin:0;background:#F3EDE3}
                 <sc-for list="{{analysisRows}}" as="r" hint-placeholder-count="2">
                   <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 14px 0; border-bottom: 1px solid rgba(42,26,28,0.12)">
                     <strong style="flex: 1 1 180px; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 18px; font-weight: 700">{{r.num}} {{r.name}}</strong>
-                    <span style="flex: 0 0 auto; font-size: 15px; color: #2A1A1C">{{r.labelL}} {{r.left}}・{{r.labelR}} {{r.right}}・左右差 {{r.diff}}</span>
+                    <span style="flex: 0 0 auto; font-size: 15px; color: #2A1A1C">{{r.labelL}} {{r.left}}・{{r.labelR}} {{r.right}}・左右差 {{r.diff}}・評分 {{r.score}}</span>
                     <span style="flex: 0 0 auto; font-size: 13px; font-weight: 500; padding: 4px 10px; background: {{r.chipBg}}; color: {{r.chipColor}}; border: 1px solid {{r.chipBorder}}">{{r.verdict}}</span>
                     <span style="flex: 1 1 100%; font-size: 13px; line-height: 1.6; color: #6E5A55">{{r.interpSummary}}</span>
                   </div>
@@ -1006,7 +1010,8 @@ class Component extends DCLogic {
         interpSummary: (r.interp && r.interp.summary) || '', hasInterp: !!(r.interp && r.interp.summary),
         interpGroups: ((r.interp && r.interp.groups) || []).map(function (g) { return { title: g.title, items: g.items.map(function (x) { return { t: x }; }) }; }),
         interpChain: (r.interp && r.interp.chain) || '', interpNote: (r.interp && r.interp.note) || '',
-        hasChain: !!(r.interp && r.interp.chain), hasNote: !!(r.interp && r.interp.note) }, chipFor(r.level));
+        hasChain: !!(r.interp && r.interp.chain), hasNote: !!(r.interp && r.interp.note),
+        score: r.score ? r.score + ' / 5' : '—' }, chipFor(r.level));
     };
     var testCards = TEST_LIST.map(function (v) {
       var myUrl = rec[v.id] || '';
@@ -1023,7 +1028,7 @@ class Component extends DCLogic {
             onProgress: function (p, msg) { setAna(v.id, { p: p, msg: msg }); }
           }).then(function (r) {
             var keep = { labels: r.labels, left: r.left, right: r.right, diff: r.diff, level: r.level, verdict: r.verdict,
-              extra: r.extra, snapL: r.snapL, snapR: r.snapR, interp: r.interp };
+              extra: r.extra, snapL: r.snapL, snapR: r.snapR, interp: r.interp, score: r.score };
             setAna(v.id, { busy: false, res: keep });
           }).catch(function (e) {
             setAna(v.id, { busy: false, err: (e && e.message) || '未知錯誤' });
@@ -1144,7 +1149,12 @@ class Component extends DCLogic {
         { text: '發燒合併劇烈疼痛，或近期有重大外傷？' }
       ],
       painScale: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return { n: String(n) }; }),
-      scoreAreas: [{ name: '肩頸' }, { name: '胸椎' }, { name: '腰背' }, { name: '髖' }],
+      scoreAreas: [['肩頸', ['test-abd']], ['胸椎', ['test-trot']], ['腰背', ['test-sidebend']], ['髖', ['test-pelvis-rot', 'test-pelvis-shift']]].map(function (d) {
+        var got = d[1].filter(function (id) { return ana[id] && ana[id].res && ana[id].res.score; });
+        if (!got.length) { return { name: d[0], score: '—', from: '尚未分析' }; }
+        var sc = Math.min.apply(null, got.map(function (id) { return ana[id].res.score; }));
+        return { name: d[0], score: String(sc), from: '依 ' + got.map(function (id) { return testById[id].name; }).join('、') };
+      }),
       analysisRows: analysisRows, noAnalysis: analysisRows.length === 0,
       rx: [{ n: '1' }, { n: '2' }, { n: '3' }]
     };

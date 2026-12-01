@@ -178,40 +178,80 @@
   //   ① 做這個動作的肌肉（主動肌）出力不足或控制不好；
   //   ② 動作時被拉長的那一群肌肉太緊（反方向動作的肌肉）。
   // 「同側」= 動作較差的那一側，「對側」= 另一側。僅供教練進一步觸診與徒手測試參考。
+  // 動作 → 肌肉（主要／次要），照教練文件第二部分「動作反查」表
+  var ACTIONS = {
+    '軀幹同側側屈': ['豎脊肌、腰方肌', '腹外斜肌、腹內斜肌'],
+    '軀幹同側旋轉': ['腹內斜肌', ''],
+    '軀幹對側旋轉': ['腹外斜肌', ''],
+    '髖內旋': ['臀小肌、闊筋膜張肌', '臀中肌、恥骨肌、內收短肌、內收長肌'],
+    '髖外旋': ['臀大肌、閉孔內肌、閉孔外肌、孖上肌／孖下肌、股方肌、梨狀肌', '縫匠肌'],
+    '髖內收': ['股薄肌、恥骨肌、內收短肌、內收長肌、大收肌、內收大肌（前側頭）、內收大肌（後側頭）', ''],
+    '髖外展': ['臀中肌、臀小肌、闊筋膜張肌', '縫匠肌、梨狀肌'],
+    '肩外展': ['三角肌中束、棘上肌', ''],
+    '肩外旋': ['小圓肌、棘下肌', '三角肌後束'],
+    '肩胛上轉': ['上斜方肌、前鋸肌（下部）', '前鋸肌（上部）、下斜方肌'],
+    '肩胛後傾': ['', '前鋸肌（下部）、下斜方肌'],
+    '肩內收': ['胸大肌（胸骨部）、背闊肌、大圓肌', '喙肱肌'],
+    '肩內旋': ['胸大肌（胸骨部）、背闊肌、大圓肌、肩胛下肌', '胸大肌（鎖骨部）、三角肌前束'],
+    '肩胛下轉': ['胸小肌、菱形肌', '提肩胛肌'],
+    '肩胛前傾': ['胸小肌', '']
+  };
+  // 每個測試：較差的一側（同側）做不到時，哪些動作的肌肉可能出力不足、哪些可能太緊（被拉長的一方）
   var MUSCLE_RULES = {
     'test-sidebend': {
       move: '側彎',
-      weak: [['同側', '腰方肌、豎脊肌（軀幹同側側屈 主要）；腹外斜肌、腹內斜肌（次要）']],
-      tight: [['對側', '腰方肌、豎脊肌、腹外斜肌、腹內斜肌（反方向側屈，彎過去時被拉長）'], ['對側', '背闊肌（輔助側屈，手臂固定時會限制軀幹往另一邊彎）']],
+      weak: [['同側', '軀幹同側側屈']],
+      tight: [['對側', '軀幹同側側屈']],
       chain: '側線 LS：對側腰方肌＋同側臀中肌、內收肌負責中軸穩定；坐姿骨盆若跟著傾斜，可能是腰方肌或髖側邊在代償。'
     },
     'test-trot': {
       move: '旋轉',
-      weak: [['同側', '腹內斜肌（軀幹同側旋轉 主要）'], ['對側', '腹外斜肌（軀幹對側旋轉 主要）'], ['同側', '豎脊肌（輔助）']],
-      tight: [['同側', '腹外斜肌（被拉長）'], ['對側', '腹內斜肌（被拉長）']],
+      weak: [['同側', '軀幹同側旋轉'], ['對側', '軀幹對側旋轉']],
+      tight: [['同側', '軀幹對側旋轉'], ['對側', '軀幹同側旋轉']],
       chain: '前旋轉鏈 AOS：腹外斜肌＋對側腹內斜肌＋內收肌；後旋轉鏈 POS：背闊肌＋對側臀大肌。骨盆若跟著轉，代表胸椎本身轉得少、由骨盆代償。'
     },
     'test-pelvis-rot': {
       move: '骨盆旋轉',
       note: '腳固定、骨盆往某一側轉 = 那一側髖內旋＋另一側髖外旋。',
-      weak: [['同側', '臀小肌、闊筋膜張肌（髖內旋 主要）；臀中肌、恥骨肌、內收短肌、內收長肌（次要）'], ['對側', '臀大肌、閉孔內肌、閉孔外肌、孖上／孖下肌、股方肌、梨狀肌（髖外旋 主要）']],
-      tight: [['同側', '臀大肌、梨狀肌、閉孔內／外肌、孖肌、股方肌（髖外旋肌，內旋時被拉長）'], ['對側', '臀小肌、闊筋膜張肌、內收肌群（髖內旋肌，外旋時被拉長）']],
+      weak: [['同側', '髖內旋'], ['對側', '髖外旋']],
+      tight: [['同側', '髖外旋'], ['對側', '髖內旋']],
       chain: '後旋轉鏈 POS：背闊肌＋對側臀大肌；轉骨盆時膝蓋若往內倒，代表旋轉跑到膝蓋而不是髖關節。'
     },
     'test-pelvis-shift': {
       move: '骨盆橫移',
       note: '腳固定、骨盆往某一側移 = 那一側髖內收＋另一側髖外展。',
-      weak: [['同側', '內收肌群：股薄肌、恥骨肌、內收短肌、內收長肌、大收肌（髖內收 主要）'], ['對側', '臀中肌、臀小肌、闊筋膜張肌（髖外展 主要，負責把骨盆推過去）']],
-      tight: [['同側', '臀中肌、臀小肌、闊筋膜張肌（髖外展肌，內收時被拉長）'], ['對側', '內收肌群（外展時被拉長）']],
+      weak: [['同側', '髖內收'], ['對側', '髖外展']],
+      tight: [['同側', '髖外展'], ['對側', '髖內收']],
       chain: '側線 LS（單腳中軸動態穩定）：對側腰方肌 → 同側臀中肌、臀小肌、內收長肌、大收肌、腰大肌。重心轉移到這一側的能力不好，常和這條鏈有關。'
     },
     'test-abd': {
       move: '肩外展',
-      weak: [['同側', '三角肌中束、棘上肌（肩外展 主要）'], ['同側', '上斜方肌、前鋸肌下部（肩胛上轉 主要）；下斜方肌（次要）']],
-      tight: [['同側', '胸大肌（胸骨部）、背闊肌、大圓肌（肩內收，舉手時被拉長）'], ['同側', '胸小肌、菱形肌、提肩胛肌（肩胛下轉；胸小肌也會讓肩胛前傾）']],
-      chain: '手舉到最高需要肩胛上轉與後傾（前鋸肌下部、下斜方肌）；若肩胛前傾（胸小肌太緊），常見舉不高或聳肩代償。'
+      note: '手舉過頭時，肱骨會一起外轉，肩胛骨要上轉並後傾。',
+      weak: [['同側', '肩外展'], ['同側', '肩外旋'], ['同側', '肩胛上轉'], ['同側', '肩胛後傾']],
+      tight: [['同側', '肩內收'], ['同側', '肩內旋'], ['同側', '肩胛下轉'], ['同側', '肩胛前傾']],
+      chain: '若肩胛前傾（胸小肌太緊）或肱骨轉不出去（內旋肌太緊），常見舉不高或用聳肩代償。'
     }
   };
+  function actionText(act) {
+    var a = ACTIONS[act], parts = [];
+    if (a[0]) parts.push('主要：' + a[0]);
+    if (a[1]) parts.push('次要：' + a[1]);
+    return act + '　' + parts.join('；');
+  }
+  // ===== 1～5 分（預設規則，教練可以改這裡）=====
+  // 5：左右對稱且達標準；4：輕微不對稱，或未達標準 10° 以內；3：明顯不對稱，或未達標準 10～20°；
+  // 2：左右差超過「明顯不對稱」門檻的兩倍，或未達標準超過 20°；1：做不出動作或動作時疼痛（由學員自評或教練判定，自動分析不會給 1 分）。
+  function scoreOf(out, rule) {
+    var sc = 5, d = out.diff;
+    if (d > rule.diffWarn * 2) sc = Math.min(sc, 2);
+    else if (d > rule.diffWarn) sc = Math.min(sc, 3);
+    else if (d > rule.diffOk) sc = Math.min(sc, 4);
+    if (rule.std) {
+      var gap = rule.std - Math.min(out.left, out.right);
+      if (gap > 20) sc = Math.min(sc, 2); else if (gap > 10) sc = Math.min(sc, 3); else if (gap > 0) sc = Math.min(sc, 4);
+    }
+    return sc;
+  }
   var CN = { L: '左', R: '右' };
   function interpret(testId, out, rule) {
     var mr = MUSCLE_RULES[testId];
@@ -235,8 +275,8 @@
     sides.forEach(function (sd) {
       var other = sd === 'L' ? 'R' : 'L';
       var name = function (rel) { return CN[rel === '同側' ? sd : other] + '側 '; };
-      groups.push({ title: CN[sd] + '側' + mr.move + '較差：可能出力不足', items: mr.weak.map(function (w) { return name(w[0]) + w[1]; }) });
-      groups.push({ title: CN[sd] + '側' + mr.move + '較差：可能太緊', items: mr.tight.map(function (w) { return name(w[0]) + w[1]; }) });
+      groups.push({ title: CN[sd] + '側' + mr.move + '較差：可能出力不足（負責這個動作的肌肉）', items: mr.weak.map(function (w) { return name(w[0]) + actionText(w[1]); }) });
+      groups.push({ title: CN[sd] + '側' + mr.move + '較差：可能太緊（動作時被拉長的肌肉）', items: mr.tight.map(function (w) { return name(w[0]) + actionText(w[1]); }) });
     });
     var summary;
     if (worse) summary = CN[worse] + '側' + mr.move + '比' + CN[worse === 'L' ? 'R' : 'L'] + '側少 ' + out.diff + '°，' + CN[worse === 'L' ? 'R' : 'L'] + '側做得比較好。';
@@ -335,6 +375,7 @@
     out.level = level; out.verdict = text;
     out.left = r1(out.left); out.right = r1(out.right); out.diff = r1(out.diff);
     out.interp = interpret(testId, out, rule);
+    out.score = scoreOf(out, rule);
     return out;
   }
 
@@ -418,5 +459,5 @@
     return res;
   }
 
-  window.IsaacPose = { analyze: analyze, compute: compute, interpret: interpret, muscleRules: MUSCLE_RULES, rules: RULES, version: '2026-12-02' };
+  window.IsaacPose = { analyze: analyze, compute: compute, interpret: interpret, scoreOf: scoreOf, muscleRules: MUSCLE_RULES, rules: RULES, version: '2026-12-02' };
 })();
