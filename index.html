@@ -12,7 +12,7 @@
 body{margin:0;background:#F3EDE3}
 </style>
 <script src="assets/3bef27f4f2b7e1cb057c807c8fda8364.js"></script>
-<script src="assets/017d303e30e59613aa92464b1ab9a199.js"></script>
+<script src="assets/dcad6fc8969928d28e932083f62a8ab4.js"></script>
 <script src="morphdom-umd.min.js"></script>
 <script src="dc-lite.js"></script>
 </head>
@@ -449,6 +449,80 @@ body{margin:0;background:#F3EDE3}
                     <span style="align-self: flex-start; margin-top: 4px; font-size: 13px; letter-spacing: 0.06em; padding: 5px 12px; border: 1px solid {{wine}}; color: {{wine}}">對照標準 {{t.std}}</span>
                   </div>
                   <div style="border-top: 1px solid rgba(42,26,28,0.12); padding-top: 14px; display: flex; flex-direction: column; gap: 10px">
+                    <sc-if value="{{t.isTilt}}" hint-placeholder-val="{{ false }}">
+                      <span style="font-size: 13px; color: #6E5A55; line-height: 1.7">兩側都要拍：有可能只有一側骨盆前傾。拍好後在畫面上點褲頭最前面、最後面，網頁會追蹤褲頭，算出後傾時褲頭有沒有接近水平、前傾時前面褲頭掉多少。</span>
+                      <sc-for list="{{t.tiltSides}}" as="s" hint-placeholder-count="2">
+                        <div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid rgba(42,26,28,0.14)">
+                          <strong style="font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 17px; font-weight: 700">{{s.label}}<span style="font-family: inherit; font-weight: 400; font-size: 13px; color: #6E5A55">　{{s.hint}}</span></strong>
+                          <sc-if value="{{s.noRec}}" hint-placeholder-val="{{ true }}">
+                            <label style="position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; background: {{wine}}; color: #F3EDE3; font-size: 15px; letter-spacing: 0.12em; cursor: pointer; overflow: hidden">
+                              拍攝{{s.label}}
+                              <input type="file" accept="video/*" capture="environment" onChange="{{s.onPick}}" aria-label="拍攝或選擇{{s.label}}的影片" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer">
+                            </label>
+                          </sc-if>
+                          <sc-if value="{{s.loadingFrame}}" hint-placeholder-val="{{ false }}">
+                            <span role="status" style="font-size: 14px; color: {{wine}}">讀取畫面中…</span>
+                          </sc-if>
+                          <sc-if value="{{s.hasFrame}}" hint-placeholder-val="{{ false }}">
+                            <span style="font-size: 15px; font-weight: 500; color: {{wine}}">{{s.tapText}}</span>
+                            <div style="position: relative; width: 100%; max-width: 360px; align-self: center; line-height: 0">
+                              <img src="{{s.frameUrl}}" onClick="{{s.onTap}}" alt="{{s.label}}影片畫面，點褲頭最前面和最後面" style="display: block; width: 100%; height: auto; cursor: crosshair">
+                              <sc-for list="{{s.markers}}" as="m" hint-placeholder-count="0">
+                                <span style="position: absolute; left: {{m.x}}; top: {{m.y}}; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; background: {{wine}}; border: 3px solid #F3EDE3; color: #F3EDE3; font-size: 12px; line-height: 20px; text-align: center; pointer-events: none">{{m.label}}</span>
+                              </sc-for>
+                            </div>
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px">
+                              <sc-if value="{{s.canRun}}" hint-placeholder-val="{{ false }}">
+                                <button onClick="{{s.run}}" style="flex: 1 1 160px; min-height: 46px; border: 0; background: {{wine}}; color: #F3EDE3; font: inherit; font-size: 15px; letter-spacing: 0.1em; cursor: pointer">分析這一側</button>
+                              </sc-if>
+                              <button onClick="{{s.resetTaps}}" style="flex: 0 0 auto; min-height: 46px; padding: 0 16px; border: 1px solid {{wine}}; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; cursor: pointer">重新點選</button>
+                            </div>
+                          </sc-if>
+                          <sc-if value="{{s.busy}}" hint-placeholder-val="{{ false }}">
+                            <div role="status" style="display: flex; flex-direction: column; gap: 8px">
+                              <span style="font-size: 14px; color: {{wine}}; font-weight: 500">{{s.progText}}</span>
+                              <div style="height: 6px; background: rgba(42,26,28,0.1)"><div style="height: 6px; width: {{s.progW}}; background: {{wine}}"></div></div>
+                            </div>
+                          </sc-if>
+                          <sc-if value="{{s.hasErr}}" hint-placeholder-val="{{ false }}">
+                            <span role="alert" style="font-size: 14px; color: #8A1C1C">分析失敗：{{s.err}}</span>
+                          </sc-if>
+                          <sc-if value="{{s.hasRes}}" hint-placeholder-val="{{ false }}">
+                            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+                              <div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #6E5A55">後傾端</span><span style="font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 600; color: {{wine}}">{{s.rPost}}</span></div>
+                              <div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #6E5A55">前傾端</span><span style="font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 600; color: {{wine}}">{{s.rAnt}}</span></div>
+                              <div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: #6E5A55">活動範圍</span><span style="font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 600; color: #2A1A1C">{{s.rRange}}</span></div>
+                            </div>
+                            <span style="font-size: 14px; font-weight: 500; color: #2A1A1C">{{s.rVerdict}}</span>
+                            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+                              <img src="{{s.rSnapA}}" alt="{{s.label}}前傾端截圖" style="display: block; width: 100%; height: auto; background: #000000">
+                              <img src="{{s.rSnapP}}" alt="{{s.label}}後傾端截圖" style="display: block; width: 100%; height: auto; background: #000000">
+                            </div>
+                            <button onClick="{{s.redo}}" style="min-height: 44px; border: 1px solid {{wine}}; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; cursor: pointer">重新點選、再分析一次</button>
+                          </sc-if>
+                        </div>
+                      </sc-for>
+                      <sc-if value="{{t.tiltHasRes}}" hint-placeholder-val="{{ false }}">
+                        <div style="display: flex; flex-direction: column; gap: 10px; padding: 18px; background: #FBF8F2; border: 1px solid rgba(42,26,28,0.12)">
+                          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px">
+                            <span style="font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 20px; font-weight: 700; color: {{wine}}">評分 {{t.tiltRes.score}}</span>
+                            <span style="font-size: 14px; font-weight: 500; padding: 6px 12px; background: {{t.tiltRes.chipBg}}; color: {{t.tiltRes.chipColor}}; border: 1px solid {{t.tiltRes.chipBorder}}">{{t.tiltRes.verdict}}</span>
+                          </div>
+                          <span style="font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 17px; font-weight: 700; color: {{wine}}">左右比較・可能是哪些肌肉</span>
+                          <p style="margin: 0; font-size: 14px; line-height: 1.7; color: #2A1A1C">{{t.tiltRes.interpSummary}}</p>
+                          <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #6E5A55">{{t.tiltRes.interpNote}}</p>
+                          <sc-for list="{{t.tiltRes.interpGroups}}" as="g" hint-placeholder-count="2">
+                            <div style="display: flex; flex-direction: column; gap: 4px">
+                              <strong style="font-size: 14px; font-weight: 700; color: #2A1A1C">{{g.title}}</strong>
+                              <sc-for list="{{g.items}}" as="m" hint-placeholder-count="1">
+                                <span style="font-size: 13px; line-height: 1.6; color: #2A1A1C; padding-left: 12px; border-left: 2px solid {{wine}}">{{m.t}}</span>
+                              </sc-for>
+                            </div>
+                          </sc-for>
+                          <span style="font-size: 12px; color: #6E5A55; line-height: 1.6">褲頭角度：正值＝前面褲頭比較低，0°＝水平。依教練資料自動列出候選肌肉，實際原因仍要由教練觸診與徒手測試確認。</span>
+                        </div>
+                      </sc-if>
+                    </sc-if>
                     <sc-if value="{{t.noRec}}" hint-placeholder-val="{{ true }}">
                       <label style="position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 20px; background: {{wine}}; color: #F3EDE3; font-size: 15px; letter-spacing: 0.12em; cursor: pointer; overflow: hidden">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
@@ -579,7 +653,7 @@ body{margin:0;background:#F3EDE3}
                 <sc-for list="{{analysisRows}}" as="r" hint-placeholder-count="2">
                   <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 14px 0; border-bottom: 1px solid rgba(42,26,28,0.12)">
                     <strong style="flex: 1 1 180px; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 18px; font-weight: 700">{{r.num}} {{r.name}}</strong>
-                    <span style="flex: 0 0 auto; font-size: 15px; color: #2A1A1C">{{r.labelL}} {{r.left}}・{{r.labelR}} {{r.right}}・左右差 {{r.diff}}・評分 {{r.score}}</span>
+                    <span style="flex: 0 0 auto; font-size: 15px; color: #2A1A1C">{{r.labelL}} {{r.left}}・{{r.labelR}} {{r.right}}・{{r.diffLabel}} {{r.diff}}・評分 {{r.score}}</span>
                     <span style="flex: 0 0 auto; font-size: 13px; font-weight: 500; padding: 4px 10px; background: {{r.chipBg}}; color: {{r.chipColor}}; border: 1px solid {{r.chipBorder}}">{{r.verdict}}</span>
                     <span style="flex: 1 1 100%; font-size: 13px; line-height: 1.6; color: #6E5A55">{{r.interpSummary}}</span>
                   </div>
@@ -631,7 +705,7 @@ body{margin:0;background:#F3EDE3}
               <p style="margin: 0; color: #6E5A55">{{rxNoneText}}</p>
             </sc-if>
             <sc-if value="{{hasRx}}" hint-placeholder-val="{{ true }}">
-              <p style="margin: 0; color: #6E5A55; font-weight: 300">依你的測試判讀自動挑選：先做「放鬆・活動度」，再做「啟動・強化」。點影片看教練示範。</p>
+              <p style="margin: 0; color: #6E5A55; font-weight: 300">依你的測試判讀自動挑選：先做「離心・拉長」（可能太緊的肌肉），再做「向心・出力」（可能出力不足的肌肉）。點影片看教練示範。</p>
               <sc-for list="{{rxList}}" as="r" hint-placeholder-count="3">
                 <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 20px; padding: 18px 0; border-top: 1px solid rgba(42,26,28,0.10)">
                   <button onClick="{{r.open}}" aria-label="播放{{r.name}}示範影片" style="position: relative; flex: 0 0 160px; aspect-ratio: 2.39 / 1; padding: 0; border: 0; cursor: pointer; background: {{wineDeep}}; overflow: hidden">
@@ -994,8 +1068,8 @@ class Component extends DCLogic {
         shot: '正面・站姿，拍到腰部到腳', watch: '腳掌踩紮實、固定脊椎，骨盆左右旋轉的幅度是否對稱、膝蓋有沒有往內倒',
         std: '髖內轉 40°／髖外轉 45°（左右對稱）',
         poster: 'assets/5801d194a397f62d4bdb0e8291a45d52.jpg', src: 'assets/b67c19d6541ea6c37eb30f67e3a8492e.mp4' },
-      { id: 'test-pelvis-tilt', num: '06', cat: 'pelvis', name: '骨盆前後傾測試', region: '骨盆・髖', dur: '0:20', auto: false,
-        shot: '側面・站姿，拍到腰部到大腿', watch: '後傾時褲頭前後盡量變成水平，前傾時前面的褲頭往下掉；過程中腹部、腿後、大腿前側、腰部輪流出力',
+      { id: 'test-pelvis-tilt', num: '06', cat: 'pelvis', name: '骨盆前後傾測試', region: '骨盆・髖', dur: '0:20', auto: 'tilt',
+        shot: '側面・站姿，拍到腰部到大腿；右側面、左側面各拍一次', watch: '後傾時褲頭前後盡量變成水平，前傾時前面的褲頭往下掉；過程中腹部、腿後、大腿前側、腰部輪流出力',
         std: '前後傾都做得出來（分級標準待訂）',
         poster: 'assets/ab9ac2ba3e7b1e04ce4ef46236f38a3a.jpg', src: 'assets/435e627954dde4f17b306b3147c89015.mp4' },
       { id: 'test-abd', num: '03', cat: 'shoulder', name: '雙側肩關節外展測試', region: '肩・肩胛', dur: '0:12',
@@ -1023,6 +1097,18 @@ class Component extends DCLogic {
       weightUrls: ['assets/baf7311c47971c9307a977962c36dc75.json', 'assets/d832988eff9ec6f71200995ef087e7d8.json']
     };
     var ana = st.ana || {};
+    // 骨盆前後傾：右側面、左側面各一支，學員點褲頭前後兩點，網頁追蹤褲頭角度
+    var tilt = st.tilt || {};
+    var tiltSide = function (k) { return tilt[k] || {}; };
+    var setTilt = function (k, patch) {
+      var cur = Object.assign({}, (self.state && self.state.tilt) || {});
+      cur[k] = Object.assign({}, cur[k] || {}, patch);
+      self.setState({ tilt: cur });
+    };
+    if ((tiltSide('R').res || tiltSide('L').res) && window.IsaacPose && window.IsaacPose.combineTilt) {
+      ana = Object.assign({}, ana);
+      ana['test-pelvis-tilt'] = { res: window.IsaacPose.combineTilt(tiltSide('R').res || null, tiltSide('L').res || null) };
+    }
     var setAna = function (id, patch) {
       var cur = Object.assign({}, (self.state && self.state.ana) || {});
       cur[id] = Object.assign({}, cur[id] || {}, patch);
@@ -1042,14 +1128,64 @@ class Component extends DCLogic {
         interpGroups: ((r.interp && r.interp.groups) || []).map(function (g) { return { title: g.title, items: g.items.map(function (x) { return { t: x }; }) }; }),
         interpChain: (r.interp && r.interp.chain) || '', interpNote: (r.interp && r.interp.note) || '',
         hasChain: !!(r.interp && r.interp.chain), hasNote: !!(r.interp && r.interp.note),
-        score: r.score ? r.score + ' / 5' : '—' }, chipFor(r.level));
+        score: r.score ? r.score + ' / 5' : '—', diffLabel: r.diffLabel || '左右差',
+        left: typeof r.left === 'number' ? r.left + '°' : r.left, right: typeof r.right === 'number' ? r.right + '°' : r.right,
+        diff: typeof r.diff === 'number' ? r.diff + '°' : r.diff }, chipFor(r.level));
     };
     var testCards = TEST_LIST.map(function (v) {
       var myUrl = rec[v.id] || '';
       var a = ana[v.id] || {};
       return { name: v.name, num: v.num, cat: v.cat, dur: v.dur, shot: v.shot, watch: v.watch, std: v.std, poster: v.poster,
-        myUrl: myUrl, hasRec: !!myUrl, noRec: !myUrl,
-        canAnalyze: !!myUrl && v.auto !== false && !a.busy && !a.res, manual: !!myUrl && v.auto === false, busy: !!a.busy, hasErr: !!a.err && !a.busy, err: a.err || '',
+        myUrl: myUrl, hasRec: !!myUrl && v.auto !== 'tilt', noRec: !myUrl && v.auto !== 'tilt',
+        canAnalyze: !!myUrl && v.auto !== false && v.auto !== 'tilt' && !a.busy && !a.res, manual: !!myUrl && v.auto === false,
+        isTilt: v.auto === 'tilt', notTilt: v.auto !== 'tilt',
+        tiltSides: v.auto !== 'tilt' ? [] : [['R', '右側面', '手機對著你的右邊身體'], ['L', '左側面', '手機對著你的左邊身體']].map(function (d) {
+          var k = d[0], x = tiltSide(k), taps = x.taps || [];
+          var markers = taps.map(function (p, i) { return { x: (p[0] * 100).toFixed(2) + '%', y: (p[1] * 100).toFixed(2) + '%', label: i === 0 ? '前' : '後' }; });
+          var r = x.res;
+          return { key: k, label: d[1], hint: d[2], noRec: !x.url, hasRec: !!x.url, url: x.url || '',
+            onPick: function (e) {
+              var f = e && e.target && e.target.files && e.target.files[0];
+              if (!f) { return; }
+              var cur = tiltSide(k); if (cur.url) { try { URL.revokeObjectURL(cur.url); } catch (z) {} }
+              var u = URL.createObjectURL(f);
+              setTilt(k, { url: u, frame: null, taps: [], res: null, err: '', busy: false, loadingFrame: true });
+              if (window.IsaacPose && window.IsaacPose.grabFrame) {
+                window.IsaacPose.grabFrame(u, 0.5).then(function (fr) { setTilt(k, { frame: fr, loadingFrame: false }); })
+                  .catch(function (er) { setTilt(k, { loadingFrame: false, err: (er && er.message) || '讀不到影片畫面' }); });
+              }
+            },
+            loadingFrame: !!x.loadingFrame, hasFrame: !!x.frame && !x.res && !x.busy, frameUrl: x.frame ? x.frame.url : '',
+            markers: markers, tapCount: taps.length,
+            tapText: taps.length === 0 ? '第 1 步：在畫面上點「褲頭最前面」' : taps.length === 1 ? '第 2 步：點「褲頭最後面」' : '兩點都點好了，按下面的「分析這一側」',
+            onTap: function (e) {
+              var cur = tiltSide(k), tp = (cur.taps || []).slice();
+              if (tp.length >= 2) { return; }
+              var el = e.target, rc = el.getBoundingClientRect();
+              tp.push([Math.max(0, Math.min(1, (e.clientX - rc.left) / rc.width)), Math.max(0, Math.min(1, (e.clientY - rc.top) / rc.height))]);
+              setTilt(k, { taps: tp });
+            },
+            resetTaps: function () { setTilt(k, { taps: [] }); },
+            canRun: taps.length === 2 && !x.busy && !x.res,
+            run: function () {
+              var cur = tiltSide(k);
+              if (!window.IsaacPose || !window.IsaacPose.analyzeTilt) { setTilt(k, { err: '分析程式還沒載入完成，請稍候再按一次' }); return; }
+              setTilt(k, { busy: true, p: 0, msg: '準備中…', err: '' });
+              window.IsaacPose.analyzeTilt(cur.url, { front: cur.taps[0], back: cur.taps[1], t: cur.frame ? cur.frame.t : 0.5 }, {
+                onProgress: function (p, msg) { setTilt(k, { p: p, msg: msg }); }
+              }).then(function (res) {
+                setTilt(k, { busy: false, res: { post: res.post, ant: res.ant, range: res.range, score: res.score, problem: res.problem,
+                  verdict: res.verdict, summary: res.interp.summary, snapL: res.snapL, snapR: res.snapR } });
+              }).catch(function (er) { setTilt(k, { busy: false, err: (er && er.message) || '未知錯誤' }); });
+            },
+            redo: function () { setTilt(k, { res: null, taps: [] }); },
+            busy: !!x.busy, progText: x.msg || '準備中…', progW: Math.round((x.p || 0) * 100) + '%',
+            hasErr: !!x.err && !x.busy, err: x.err || '',
+            hasRes: !!r, rPost: r ? r.post + '°' : '', rAnt: r ? r.ant + '°' : '', rRange: r ? r.range + '°' : '',
+            rVerdict: r ? r.verdict : '', rSnapA: r ? r.snapL : '', rSnapP: r ? r.snapR : '' };
+        }),
+        tiltRes: v.auto === 'tilt' && ana['test-pelvis-tilt'] ? viewRes(ana['test-pelvis-tilt'].res) : {},
+        tiltHasRes: v.auto === 'tilt' && !!ana['test-pelvis-tilt'], busy: !!a.busy, hasErr: !!a.err && !a.busy, err: a.err || '',
         hasRes: !!a.res && !a.busy, res: viewRes(a.res) || {}, progText: a.msg || '準備中…', progW: Math.round((a.p || 0) * 100) + '%',
         analyze: function () {
           if (!window.IsaacPose || !window.tf) { setAna(v.id, { err: '分析程式還沒載入完成，請稍候再按一次' }); return; }
@@ -1080,7 +1216,7 @@ class Component extends DCLogic {
     var analysisRows = TEST_LIST.filter(function (v) { return ana[v.id] && ana[v.id].res; }).map(function (v) {
       return Object.assign({ num: v.num, name: v.name }, viewRes(ana[v.id].res));
     });
-    var recCount = testCards.filter(function (t) { return t.hasRec; }).length;
+    var recCount = testCards.filter(function (t) { return t.hasRec || (t.isTilt && t.tiltSides.every(function (x) { return x.hasRec; })); }).length;
     // 問卷：常有酸痛、不舒服或卡頓的部位（複選）
     var BODY_PARTS = ['頸部', '肩部', '手肘', '手腕', '腰部', '髖關節', '膝部', '腳踝', '腳底'];
     var picked = st.bodyParts || {};
@@ -1178,7 +1314,9 @@ class Component extends DCLogic {
       'test-trot': { tight: ['thoracic'], weak: ['deadbug', 'side'] },
       'test-pelvis-rot': { tight: ['hiprot'], weak: ['quadhip', 'bridge1'] },
       'test-pelvis-shift': { tight: ['hiprot'], weak: ['side', 'bridge1'] },
-      'test-abd': { tight: ['thoracic'], weak: ['side', 'plank'] }
+      'test-abd': { tight: ['thoracic'], weak: ['side', 'plank'] },
+      // 骨盆前後傾依問題分：後傾不到位＝練髖屈肌離心＋髖伸肌向心；前傾不足＝練髖伸肌離心＋髖屈肌向心
+      'test-pelvis-tilt': { post: { tight: ['deadbug'], weak: ['bridge2', 'bridge1'] }, ant: { tight: ['bridge1'], weak: ['deadbug'] } }
     };
     var RX_DOSE = {
       thoracic: '每邊 8–10 次，吐氣時轉，2 組', hiprot: '每邊 10–12 次，2 組', quadhip: '每邊 10 次，2 組',
@@ -1195,16 +1333,29 @@ class Component extends DCLogic {
     TEST_LIST.forEach(function (v) {
       var r = ana[v.id] && ana[v.id].res, m = RX_MAP[v.id];
       if (!r || !m || !r.interp || !r.interp.sides || !r.interp.sides.length) { return; }
+      if (m.post) {   // 骨盆前後傾：每一側依問題挑動作
+        var pr = r.interp.problems || {};
+        Object.keys(pr).forEach(function (sd) {
+          var nm = sd === 'L' ? '左' : '右', kinds = pr[sd] === 'both' ? ['post', 'ant'] : [pr[sd]];
+          kinds.forEach(function (kd) {
+            var mm = m[kd], lab = kd === 'post' ? '後傾不到位' : '前傾不足';
+            var ecc = kd === 'post' ? '髖屈肌' : '髖伸肌', con = kd === 'post' ? '髖伸肌' : '髖屈肌';
+            mm.tight.forEach(function (vid) { addRx(vid, 'tight', v.name + '：' + nm + '側' + lab + '，練' + ecc + '離心', nm); });
+            mm.weak.forEach(function (vid) { addRx(vid, 'weak', v.name + '：' + nm + '側' + lab + '，練' + con + '向心', nm); });
+          });
+        });
+        return;
+      }
       var sideTxt = r.interp.sides.map(function (x) { return x === 'L' ? '左' : '右'; }).join('、');
-      m.tight.forEach(function (vid) { addRx(vid, 'tight', v.name + '：' + sideTxt + '側較差，放鬆被拉長受限的肌肉', sideTxt); });
-      m.weak.forEach(function (vid) { addRx(vid, 'weak', v.name + '：' + sideTxt + '側較差，加強出力不足的肌肉', sideTxt); });
+      m.tight.forEach(function (vid) { addRx(vid, 'tight', v.name + '：' + sideTxt + '側較差，練離心：拉長可能太緊的肌肉', sideTxt); });
+      m.weak.forEach(function (vid) { addRx(vid, 'weak', v.name + '：' + sideTxt + '側較差，練向心：加強可能出力不足的肌肉', sideTxt); });
     });
     // 先放鬆、再啟動；最多 5 個
     rxOrder.sort(function (a, b) { return (rxPick[a].kind === 'tight' ? 0 : 1) - (rxPick[b].kind === 'tight' ? 0 : 1); });
     var rxList = rxOrder.slice(0, 5).map(function (vid, i) {
       var p = rxPick[vid], v = VIDEOS[vid];
       return { n: String(i + 1), name: v.name, poster: v.poster,
-        kind: p.kind === 'tight' ? '放鬆・活動度' : '啟動・強化',
+        kind: p.kind === 'tight' ? '離心・拉長' : '向心・出力',
         dose: RX_DOSE[vid] || '', focus: Object.keys(p.sides).length ? '較差側：' + Object.keys(p.sides).join('、') + '側（單側動作可多做 1 組）' : '',
         whys: p.whys.map(function (w) { return { t: w }; }),
         open: function () { self.setState({ videoOpen: vid }); } };
@@ -1248,7 +1399,7 @@ class Component extends DCLogic {
       modalName: openId ? VIDEOS[openId].name : '', modalRegion: openId ? VIDEOS[openId].region : '',
       closeVideo: function () { self.setState({ videoOpen: null }); },
       libraryCards: libraryCards,
-      scoreAreas: [['肩頸', ['test-abd']], ['胸椎', ['test-trot']], ['腰背', ['test-sidebend']], ['髖', ['test-pelvis-rot', 'test-pelvis-shift']]].map(function (d) {
+      scoreAreas: [['肩頸', ['test-abd']], ['胸椎', ['test-trot']], ['腰背', ['test-sidebend']], ['髖', ['test-pelvis-rot', 'test-pelvis-shift', 'test-pelvis-tilt']]].map(function (d) {
         var got = d[1].filter(function (id) { return ana[id] && ana[id].res && ana[id].res.score; });
         if (!got.length) { return { name: d[0], score: '—', from: '尚未分析' }; }
         var sc = Math.min.apply(null, got.map(function (id) { return ana[id].res.score; }));

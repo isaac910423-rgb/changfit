@@ -194,7 +194,11 @@
     '肩內收': ['胸大肌（胸骨部）、背闊肌、大圓肌', '喙肱肌'],
     '肩內旋': ['胸大肌（胸骨部）、背闊肌、大圓肌、肩胛下肌', '胸大肌（鎖骨部）、三角肌前束'],
     '肩胛下轉': ['胸小肌、菱形肌', '提肩胛肌'],
-    '肩胛前傾': ['胸小肌', '']
+    '肩胛前傾': ['胸小肌', ''],
+    '軀幹屈曲': ['腹直肌', '腹外斜肌、腹內斜肌'],
+    '軀幹伸展': ['豎脊肌', ''],
+    '髖伸展': ['臀大肌、內收大肌（後側頭）、股二頭肌、半腱肌／半膜肌', '大收肌'],
+    '髖屈曲': ['腰大肌、髂肌、闊筋膜張肌、縫匠肌、恥骨肌、股直肌', '內收短肌、內收長肌']
   };
   // 每個測試：較差的一側（同側）做不到時，哪些動作的肌肉可能出力不足、哪些可能太緊（被拉長的一方）
   var MUSCLE_RULES = {
@@ -275,8 +279,8 @@
     sides.forEach(function (sd) {
       var other = sd === 'L' ? 'R' : 'L';
       var name = function (rel) { return CN[rel === '同側' ? sd : other] + '側 '; };
-      groups.push({ title: CN[sd] + '側' + mr.move + '較差：可能出力不足（負責這個動作的肌肉）', items: mr.weak.map(function (w) { return name(w[0]) + actionText(w[1]); }) });
-      groups.push({ title: CN[sd] + '側' + mr.move + '較差：可能太緊（動作時被拉長的肌肉）', items: mr.tight.map(function (w) { return name(w[0]) + actionText(w[1]); }) });
+      groups.push({ title: CN[sd] + '側' + mr.move + '較差：建議練向心（負責這個動作、可能出力不足的肌肉）', items: mr.weak.map(function (w) { return name(w[0]) + actionText(w[1]); }) });
+      groups.push({ title: CN[sd] + '側' + mr.move + '較差：建議練離心（動作時被拉長、可能太緊的肌肉）', items: mr.tight.map(function (w) { return name(w[0]) + actionText(w[1]); }) });
     });
     var summary;
     if (worse) summary = CN[worse] + '側' + mr.move + '比' + CN[worse === 'L' ? 'R' : 'L'] + '側少 ' + out.diff + '°，' + CN[worse === 'L' ? 'R' : 'L'] + '側做得比較好。';
@@ -285,7 +289,8 @@
       var pw = worse === 'L' ? out.pelL : out.pelR;
       if (pw > 4) summary += '往' + CN[worse] + '彎時骨盆傾斜 ' + r1(pw) + '°，骨盆有跟著代償。';
     }
-    return { summary: summary, groups: groups, chain: mr.chain, note: mr.note || '', sides: sides, worse: worse };
+    return { summary: summary, groups: groups, chain: mr.chain, note: mr.note || '', sides: sides, worse: worse,
+      focus: sides.map(function (x) { return CN[x]; }).join('、') + '側較差' };
   }
 
   function compute(K, t, testId) {
@@ -459,5 +464,189 @@
     return res;
   }
 
-  window.IsaacPose = { analyze: analyze, compute: compute, interpret: interpret, scoreOf: scoreOf, muscleRules: MUSCLE_RULES, rules: RULES, version: '2026-12-02' };
+  // ===== 骨盆前後傾（側面拍）：學員點褲頭前、後兩點，網頁追蹤兩點算褲頭連線角度 =====
+  // 角度 = 褲頭「後→前」連線與水平線的夾角；正 = 前面褲頭比較低（往前傾），0 ≈ 水平（後傾到位）
+  var TW = 360, PATCH = 12, SEARCH = 22;
+  function grayFrame(video, ctx, W, H) {
+    ctx.drawImage(video, 0, 0, W, H);
+    var d = ctx.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
+    for (var i = 0, j = 0; i < g.length; i++, j += 4) g[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+    return g;
+  }
+  function patchAt(g, W, H, x, y) {
+    var p = new Float32Array((2 * PATCH + 1) * (2 * PATCH + 1)), k = 0;
+    for (var dy = -PATCH; dy <= PATCH; dy++) for (var dx = -PATCH; dx <= PATCH; dx++) {
+      var xx = Math.min(W - 1, Math.max(0, Math.round(x + dx))), yy = Math.min(H - 1, Math.max(0, Math.round(y + dy)));
+      p[k++] = g[yy * W + xx];
+    }
+    return p;
+  }
+  function track(g, W, H, pt, t0, tPrev) {
+    var best = Infinity, bx = pt[0], by = pt[1];
+    for (var oy = -SEARCH; oy <= SEARCH; oy++) for (var ox = -SEARCH; ox <= SEARCH; ox++) {
+      var cx = Math.round(pt[0] + ox), cy = Math.round(pt[1] + oy), sad = 0, k = 0;
+      if (cx < PATCH || cy < PATCH || cx >= W - PATCH || cy >= H - PATCH) continue;
+      for (var dy = -PATCH; dy <= PATCH; dy++) {
+        var row = (cy + dy) * W;
+        for (var dx = -PATCH; dx <= PATCH; dx++, k++) {
+          var v = g[row + cx + dx];
+          sad += Math.abs(v - t0[k]) + Math.abs(v - tPrev[k]);
+        }
+        if (sad >= best) break;
+      }
+      if (sad < best) { best = sad; bx = cx; by = cy; }
+    }
+    return [bx, by];
+  }
+  async function grabFrame(src, t) {
+    var v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = src;
+    await new Promise(function (res, rej) { v.onloadedmetadata = res; v.onerror = function () { rej(new Error('影片讀不到')); }; });
+    if (v.readyState < 2) await new Promise(function (res) { v.onloadeddata = res; setTimeout(res, 2000); });
+    try { await v.play(); } catch (e) {} v.pause();
+    await seek(v, Math.min(v.duration - 0.05, t || 0.3));
+    var c = document.createElement('canvas'); c.width = 540; c.height = Math.round(540 * v.videoHeight / v.videoWidth);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    var out = { url: c.toDataURL('image/jpeg', 0.85), t: v.currentTime, aspect: v.videoHeight / v.videoWidth };
+    v.removeAttribute('src'); v.load();
+    return out;
+  }
+  // 骨盆後傾＝髖伸，前傾＝髖屈（教練定義）。做不出後傾：練髖伸肌向心＋髖屈肌離心；做不出前傾：相反。
+  function tiltGroups(problem, sideName) {
+    var g = [], A = function (n) { return sideName + actionText(n); };
+    if (problem === 'post' || problem === 'both') {
+      g.push({ title: sideName + '後傾不到位：建議練髖伸肌向心', items: [A('髖伸展')] });
+      g.push({ title: sideName + '後傾不到位：建議練髖屈肌離心（被拉長、可能太緊）', items: [A('髖屈曲')] });
+    }
+    if (problem === 'ant' || problem === 'both') {
+      g.push({ title: sideName + '前傾幅度不足：建議練髖屈肌向心', items: [A('髖屈曲')] });
+      g.push({ title: sideName + '前傾幅度不足：建議練髖伸肌離心（被拉長、可能太緊）', items: [A('髖伸展')] });
+    }
+    return g;
+  }
+  var TILT_RULE = { postOk: 10, rangeOk: 12 };   // 後傾到位：褲頭角度 ≤ 10°；前後傾活動範圍 ≥ 12°（依教練示範影片校正的預設，教練可改）
+  async function analyzeTilt(src, pts, opt) {
+    opt = opt || {}; var prog = opt.onProgress || function () {};
+    prog(0.03, '讀取影片…');
+    var video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.preload = 'auto'; video.src = src;
+    await new Promise(function (res, rej) { video.onloadedmetadata = res; video.onerror = function () { rej(new Error('影片讀不到')); }; });
+    if (video.readyState < 2) await new Promise(function (res) { video.onloadeddata = res; setTimeout(res, 2000); });
+    try { await video.play(); } catch (e) {} video.pause();
+    var W = TW, H = Math.round(TW * video.videoHeight / video.videoWidth), dur = video.duration;
+    var c = document.createElement('canvas'); c.width = W; c.height = H; var ctx = c.getContext('2d', { willReadFrequently: true });
+    var t0 = Math.max(0, Math.min(dur - 0.05, pts.t || 0.3));
+    await seek(video, t0);
+    var g = grayFrame(video, ctx, W, H);
+    var P = [[pts.front[0] * W, pts.front[1] * H], [pts.back[0] * W, pts.back[1] * H]];
+    var T0 = P.map(function (p) { return patchAt(g, W, H, p[0], p[1]); }), TP = T0.slice();
+    // 從點選那一格往後、再往前追蹤
+    var step = 1 / (opt.fps || FPS), times = [];
+    for (var tt = t0; tt < dur - 0.05; tt += step) times.push(tt);
+    var back = []; for (tt = t0 - step; tt > 0.05; tt -= step) back.push(tt);
+    var rec = {};
+    var runDir = async function (list, base) {
+      var cur = base.map(function (p) { return p.slice(); }), tp = T0.slice();
+      for (var i = 0; i < list.length; i++) {
+        await seek(video, list[i]);
+        var gg = grayFrame(video, ctx, W, H);
+        cur = cur.map(function (p, k) { return track(gg, W, H, p, T0[k], tp[k]); });
+        tp = cur.map(function (p) { return patchAt(gg, W, H, p[0], p[1]); });
+        rec[list[i].toFixed(3)] = cur.map(function (p) { return p.slice(); });
+        if (i % 4 === 0) { prog(0.05 + 0.85 * (Object.keys(rec).length / (times.length + back.length)), '追蹤褲頭 ' + Math.round(100 * Object.keys(rec).length / (times.length + back.length)) + '%'); await new Promise(function (r) { setTimeout(r, 0); }); }
+      }
+    };
+    rec[t0.toFixed(3)] = P.map(function (p) { return p.slice(); });
+    await runDir(times.slice(1), P);
+    await runDir(back, P);
+    var keys = Object.keys(rec).map(Number).sort(function (a, b) { return a - b; });
+    var ang = keys.map(function (k) {
+      var f = rec[k.toFixed(3)][0], b = rec[k.toFixed(3)][1];
+      return deg(Math.atan2(f[1] - b[1], Math.abs(f[0] - b[0])));
+    });
+    var sm = smooth(ang);
+    // 去掉頭尾各 0.4 秒（開始錄、按停止時人和手機在動），極值取第 97／3 百分位，避免單格追蹤跑掉
+    var dur2 = keys[keys.length - 1];
+    var ok = keys.map(function (k) { return k > 0.4 && k < dur2 - 0.4; });
+    var core = sm.filter(function (v, i) { return ok[i]; });
+    if (core.length < 10) { core = sm; ok = sm.map(function () { return true; }); }
+    var ant = pct(core, 97), post = pct(core, 3), range = ant - post;
+    var near = function (target) { var bi = -1, bd = Infinity; sm.forEach(function (v, i) { if (ok[i] && Math.abs(v - target) < bd) { bd = Math.abs(v - target); bi = i; } }); return bi; };
+    var iA = near(ant), iP = near(post);
+    var postOk = post <= TILT_RULE.postOk, rangeOk = range >= TILT_RULE.rangeOk;
+    var score = postOk && rangeOk ? 5 : (postOk || rangeOk) ? 4 : (range >= 10 ? 3 : 2);
+    var problem = !postOk && !rangeOk ? 'both' : !postOk ? 'post' : !rangeOk ? 'ant' : null;
+    var groups = tiltGroups(problem, '');
+    var summary = (postOk ? '後傾時褲頭接近水平（' + r1(post) + '°），後傾到位。' : '後傾時褲頭還有 ' + r1(post) + '°，沒有接近水平，後傾不到位。') +
+      (rangeOk ? '前後傾活動範圍 ' + r1(range) + '°，足夠。' : '前後傾活動範圍只有 ' + r1(range) + '°（建議 ≥ ' + TILT_RULE.rangeOk + '°），前傾時前面褲頭掉得不夠。');
+    var focus = problem === 'post' ? '後傾不到位' : problem === 'ant' ? '前傾幅度不足' : problem === 'both' ? '前後傾都不足' : '';
+    var res = {
+      testId: 'test-pelvis-tilt', labels: ['前傾端', '後傾端'], left: r1(ant), right: r1(post), diff: r1(range), diffLabel: '活動範圍',
+      level: problem ? (problem === 'both' ? 'warn' : 'mild') : 'ok', verdict: problem ? focus : '前後傾都做得到', score: score,
+      extra: [['褲頭角度', '正值 = 前面褲頭比較低；0° = 水平']],
+      interp: { summary: summary, groups: groups, sides: problem ? ['P'] : [], worse: null, focus: focus, problem: problem,
+        chain: '', note: '骨盆後傾＝髖伸，骨盆前傾＝髖屈。' },
+      post: r1(post), ant: r1(ant), range: r1(range), problem: problem,
+      t: keys, series: sm
+    };
+    // 截圖：前傾端、後傾端
+    var snap = async function (k, label, val) {
+      await seek(video, keys[k]);
+      var sc = 540 / video.videoWidth, cc = document.createElement('canvas'); cc.width = 540; cc.height = Math.round(video.videoHeight * sc);
+      var q = cc.getContext('2d'); q.drawImage(video, 0, 0, cc.width, cc.height);
+      var pp = rec[keys[k].toFixed(3)].map(function (p) { return [p[0] / W * cc.width, p[1] / H * cc.height]; });
+      q.strokeStyle = '#FFC94A'; q.lineWidth = 5; q.beginPath(); q.moveTo(pp[1][0], pp[1][1]); q.lineTo(pp[0][0], pp[0][1]); q.stroke();
+      q.strokeStyle = 'rgba(243,237,227,0.8)'; q.lineWidth = 2; q.setLineDash([8, 6]); q.beginPath(); q.moveTo(pp[1][0], pp[1][1]); q.lineTo(pp[0][0], pp[1][1]); q.stroke(); q.setLineDash([]);
+      pp.forEach(function (p) { q.fillStyle = '#6B1E2A'; q.strokeStyle = '#F3EDE3'; q.lineWidth = 3; q.beginPath(); q.arc(p[0], p[1], 9, 0, 7); q.fill(); q.stroke(); });
+      q.fillStyle = 'rgba(30,10,14,0.78)'; q.fillRect(0, cc.height - 64, cc.width, 64);
+      q.fillStyle = '#FFC94A'; q.font = '700 30px "Noto Sans TC", sans-serif'; q.fillText(label + ' ' + Math.round(val) + '°', 18, cc.height - 22);
+      return cc.toDataURL('image/jpeg', 0.82);
+    };
+    prog(0.93, '產生截圖…');
+    res.snapL = await snap(iA, '前傾端', ant); res.snapR = await snap(iP, '後傾端', post);
+    video.removeAttribute('src'); video.load();
+    prog(1, '完成');
+    return res;
+  }
+
+  // 合併左右兩側的骨盆前後傾結果（R、L 為 analyzeTilt 的結果，可缺一側）
+  var TILT_DIFF = 4;   // 左右差超過 4° 視為不對稱（預設，教練可改）
+  function combineTilt(R, L) {
+    var sides = { R: R, L: L }, groups = [], parts = [], probs = {};
+    ['R', 'L'].forEach(function (k) {
+      var x = sides[k]; if (!x) return;
+      var nm = CN[k] + '側';
+      parts.push(nm + '：後傾端 ' + x.post + '°、前傾端 ' + x.ant + '°、活動範圍 ' + x.range + '°' + (x.problem ? '（' + x.verdict + '）' : '（前後傾都做得到）'));
+      if (x.problem) probs[k] = x.problem;
+    });
+    var asym = '';
+    if (R && L) {
+      // 兩側都過門檻時，再比較左右：後傾端比較高的一側後傾較差；前傾端比較低的一側前傾較差
+      if (Math.abs(R.post - L.post) > TILT_DIFF) {
+        var kp = R.post > L.post ? 'R' : 'L';
+        probs[kp] = probs[kp] === 'ant' || probs[kp] === 'both' ? 'both' : (probs[kp] || 'post');
+        asym += CN[kp] + '側後傾比另一側少 ' + r1(Math.abs(R.post - L.post)) + '°。';
+      }
+      if (Math.abs(R.ant - L.ant) > TILT_DIFF) {
+        var ka = R.ant < L.ant ? 'R' : 'L';
+        probs[ka] = probs[ka] === 'post' || probs[ka] === 'both' ? 'both' : (probs[ka] || 'ant');
+        asym += CN[ka] + '側前傾比另一側少 ' + r1(Math.abs(R.ant - L.ant)) + '°。';
+      }
+    }
+    Object.keys(probs).forEach(function (k) { groups = groups.concat(tiltGroups(probs[k], CN[k] + '側 ')); });
+    var pk = Object.keys(probs);
+    var score = Math.min(R ? R.score : 5, L ? L.score : 5);
+    if (asym && score > 4) score = 4;
+    var focus = pk.map(function (k) { return CN[k] + '側' + (probs[k] === 'post' ? '後傾不到位' : probs[k] === 'ant' ? '前傾不足' : '前後傾都不足'); }).join('、');
+    var summary = parts.join('。') + '。' + (asym || (R && L ? '左右大致對稱。' : '還差另一側沒拍，兩側都拍才能比較左右。'));
+    return {
+      testId: 'test-pelvis-tilt', labels: ['左側活動範圍', '右側活動範圍'],
+      left: L ? L.range : '—', right: R ? R.range : '—', diff: R && L ? r1(Math.abs(R.range - L.range)) : '—', diffLabel: '左右差',
+      level: pk.length ? (pk.length > 1 || asym ? 'warn' : 'mild') : 'ok', verdict: pk.length ? focus : (R && L ? '前後傾都做得到、左右對稱' : '這一側前後傾都做得到（另一側還沒拍）'),
+      score: score, extra: [['褲頭角度', '正值 = 前面褲頭比較低；0° = 水平']],
+      snapL: L ? L.snapR : '', snapR: R ? R.snapR : '',
+      interp: { summary: summary, groups: groups, sides: pk, problems: probs, worse: null, focus: focus, chain: '', note: '骨盆後傾＝髖伸，骨盆前傾＝髖屈；兩側分開拍，因為可能只有一側骨盆前傾。' }
+    };
+  }
+
+  window.IsaacPose = { analyze: analyze, analyzeTilt: analyzeTilt, combineTilt: combineTilt, grabFrame: grabFrame, tiltRule: TILT_RULE, compute: compute, interpret: interpret, scoreOf: scoreOf, muscleRules: MUSCLE_RULES, rules: RULES, version: '2026-12-02' };
 })();
