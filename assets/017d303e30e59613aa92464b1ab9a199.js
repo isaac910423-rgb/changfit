@@ -269,7 +269,7 @@
         var pm = Math.max(out.pelL || 0, out.pelR || 0);
         if (pm > 4) sm += '不過往' + ((out.pelL || 0) > (out.pelR || 0) ? '左' : '右') + '彎時骨盆傾斜 ' + r1(pm) + '°，骨盆有跟著代償，可看腰方肌與髖側邊。';
       }
-      return { summary: sm, groups: [], chain: '', note: '' };
+      return { summary: sm, groups: [], chain: '', note: '', sides: [], worse: null };
     }
     var groups = [];
     sides.forEach(function (sd) {
@@ -285,7 +285,7 @@
       var pw = worse === 'L' ? out.pelL : out.pelR;
       if (pw > 4) summary += '往' + CN[worse] + '彎時骨盆傾斜 ' + r1(pw) + '°，骨盆有跟著代償。';
     }
-    return { summary: summary, groups: groups, chain: mr.chain, note: mr.note || '' };
+    return { summary: summary, groups: groups, chain: mr.chain, note: mr.note || '', sides: sides, worse: worse };
   }
 
   function compute(K, t, testId) {

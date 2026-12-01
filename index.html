@@ -12,7 +12,7 @@
 body{margin:0;background:#F3EDE3}
 </style>
 <script src="assets/3bef27f4f2b7e1cb057c807c8fda8364.js"></script>
-<script src="assets/29f3f16db08eaac0761f489e9c3d67e8.js"></script>
+<script src="assets/017d303e30e59613aa92464b1ab9a199.js"></script>
 <script src="morphdom-umd.min.js"></script>
 <script src="dc-lite.js"></script>
 </head>
@@ -366,12 +366,21 @@ body{margin:0;background:#F3EDE3}
               <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 0; border-top: 1px solid rgba(42,26,28,0.10)">
                 <span style="flex: 1 1 320px; font-size: 16px">{{q.text}}</span>
                 <div style="display: flex; gap: 8px">
-                  <button style="min-width: 68px; min-height: 44px; border-radius: 2px; border: 1px solid rgba(42,26,28,0.28); background: transparent; font: inherit; letter-spacing: 0.1em; cursor: pointer; color: #2A1A1C">是</button>
-                  <button style="min-width: 68px; min-height: 44px; border-radius: 2px; border: 1px solid rgba(42,26,28,0.28); background: transparent; font: inherit; letter-spacing: 0.1em; cursor: pointer; color: #2A1A1C">否</button>
+                  <button onClick="{{q.yes}}" aria-pressed="{{q.yPressed}}" style="min-width: 68px; min-height: 44px; border-radius: 2px; border: 1px solid {{q.yBorder}}; background: {{q.yBg}}; font: inherit; letter-spacing: 0.1em; cursor: pointer; color: {{q.yColor}}">是</button>
+                  <button onClick="{{q.no}}" aria-pressed="{{q.nPressed}}" style="min-width: 68px; min-height: 44px; border-radius: 2px; border: 1px solid {{q.nBorder}}; background: {{q.nBg}}; font: inherit; letter-spacing: 0.1em; cursor: pointer; color: {{q.nColor}}">否</button>
                 </div>
               </div>
             </sc-for>
-            <p style="margin: 0; font-size: 12px; letter-spacing: 0.06em; color: #6E5A55">示意題目，正式上線前需醫師複核。</p>
+            <sc-if value="{{anyRed}}" hint-placeholder-val="{{ false }}">
+              <div role="alert" style="padding: 18px 20px; background: {{wine}}; color: #F3EDE3; display: flex; flex-direction: column; gap: 6px">
+                <strong style="font-size: 17px">請先停止評估，盡快就醫</strong>
+                <span style="font-size: 14px; line-height: 1.7">你勾選的狀況可能和神經、心血管或感染有關，不適合自己做動作測試。請先讓醫師檢查，確認沒問題後再回來評估。</span>
+              </div>
+            </sc-if>
+            <sc-if value="{{safetyPending}}" hint-placeholder-val="{{ false }}">
+              <span style="font-size: 13px; color: #6E5A55">每一題都回答「否」再往下。</span>
+            </sc-if>
+            <p style="margin: 0; font-size: 12px; letter-spacing: 0.06em; color: #6E5A55">題目正式上線前建議請醫師複核。</p>
           </div>
         </sc-if>
 
@@ -390,9 +399,13 @@ body{margin:0;background:#F3EDE3}
             <span style="font-weight: 500; padding-top: 6px">現在最不舒服的地方，疼痛程度是多少？（0 = 不痛，10 = 最痛）</span>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 6px">
               <sc-for list="{{painScale}}" as="p" hint-placeholder-count="11">
-                <button style="min-height: 46px; border-radius: 2px; border: 1px solid rgba(42,26,28,0.22); background: transparent; font-family: 'JetBrains Mono', monospace; cursor: pointer; color: #2A1A1C">{{p.n}}</button>
+                <button onClick="{{p.pick}}" aria-pressed="{{p.pressed}}" style="min-height: 46px; border-radius: 2px; border: 1px solid {{p.border}}; background: {{p.bg}}; font-family: 'JetBrains Mono', monospace; cursor: pointer; color: {{p.color}}">{{p.n}}</button>
               </sc-for>
             </div>
+            <span style="font-size: 13px; color: #6E5A55">已選擇：{{painText}}</span>
+            <sc-if value="{{highPain}}" hint-placeholder-val="{{ false }}">
+              <div role="alert" style="padding: 16px 20px; background: {{wine}}; color: #F3EDE3; font-size: 14px; line-height: 1.7">疼痛 7 分以上，先不要自己做動作測試。請先找教練或醫師評估，疼痛降下來再回來測。</div>
+            </sc-if>
             <div style="border-left: 1px solid {{wine}}; padding: 4px 0 4px 18px; color: #6E5A55; font-weight: 300">頸部（NDI）與下背（ODI）問卷題組，確認授權後放入；生活型態題：每天坐多久、連續久坐多久、每週運動幾次、改善目標。</div>
           </div>
         </sc-if>
@@ -611,17 +624,35 @@ body{margin:0;background:#F3EDE3}
         <sc-if value="{{step5}}" hint-placeholder-val="{{ false }}">
           <div style="display: flex; flex-direction: column; gap: 18px">
             <h2 style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 26px; font-weight: 700">你的動作處方</h2>
-            <sc-for list="{{rx}}" as="r" hint-placeholder-count="3">
-              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 20px; padding: 16px 0; border-top: 1px solid rgba(42,26,28,0.10)">
-                <div style="flex: 0 0 140px; aspect-ratio: 2.39 / 1; background: {{wineDeep}}"></div>
-                <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px">
-                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.2em; color: {{wine}}">TAKE 0{{r.n}}</span>
-                  <strong style="font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-weight: 500; font-size: 18px">[矯正動作]</strong>
-                  <span style="font-size: 13px; color: #6E5A55; font-weight: 300">[組數／次數]・示範影片連到你的 YouTube</span>
+            <sc-if value="{{stopAssess}}" hint-placeholder-val="{{ false }}">
+              <p style="margin: 0; color: #2A1A1C">安全篩檢或疼痛分數顯示目前不適合自己做矯正動作，請先就醫或找教練評估。</p>
+            </sc-if>
+            <sc-if value="{{rxNone}}" hint-placeholder-val="{{ false }}">
+              <p style="margin: 0; color: #6E5A55">{{rxNoneText}}</p>
+            </sc-if>
+            <sc-if value="{{hasRx}}" hint-placeholder-val="{{ true }}">
+              <p style="margin: 0; color: #6E5A55; font-weight: 300">依你的測試判讀自動挑選：先做「放鬆・活動度」，再做「啟動・強化」。點影片看教練示範。</p>
+              <sc-for list="{{rxList}}" as="r" hint-placeholder-count="3">
+                <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 20px; padding: 18px 0; border-top: 1px solid rgba(42,26,28,0.10)">
+                  <button onClick="{{r.open}}" aria-label="播放{{r.name}}示範影片" style="position: relative; flex: 0 0 160px; aspect-ratio: 2.39 / 1; padding: 0; border: 0; cursor: pointer; background: {{wineDeep}}; overflow: hidden">
+                    <img src="{{r.poster}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+                    <span style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 36px; height: 36px; border-radius: 50%; background: rgba(243,237,227,0.92); color: {{wine}}; display: flex; align-items: center; justify-content: center">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
+                    </span>
+                  </button>
+                  <div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px">
+                    <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.2em; color: {{wine}}">TAKE 0{{r.n}}・{{r.kind}}</span>
+                    <strong style="font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-weight: 700; font-size: 19px">{{r.name}}</strong>
+                    <span style="font-size: 14px; color: #2A1A1C">{{r.dose}}</span>
+                    <span style="font-size: 13px; color: {{wine}}">{{r.focus}}</span>
+                    <sc-for list="{{r.whys}}" as="w" hint-placeholder-count="1">
+                      <span style="font-size: 13px; color: #6E5A55">為什麼：{{w.t}}</span>
+                    </sc-for>
+                  </div>
                 </div>
-              </div>
-            </sc-for>
-            <p style="margin: 0; font-size: 13px; color: #6E5A55">建議 [N] 週後再評估一次，追蹤進步。</p>
+              </sc-for>
+              <p style="margin: 0; font-size: 13px; color: #6E5A55">每週 3–4 次，建議 4–6 週後再評估一次，追蹤左右差有沒有縮小。組數次數是預設值，依教練指示調整；動作中如果疼痛請停止。</p>
+            </sc-if>
           </div>
         </sc-if>
 
@@ -1113,16 +1144,91 @@ class Component extends DCLogic {
         })
       };
     });
+    // ===== 安全篩檢 =====
+    var RED_FLAGS = ['會陰周圍麻木，或大小便失控？', '手腳無力持續加重？', '胸痛，或臉部歪斜、說話不清等中風徵象？', '發燒合併劇烈疼痛，或近期有重大外傷？'];
+    var safety = st.safety || {};
+    var setSafety = function (i, v) {
+      var cur = Object.assign({}, (self.state && self.state.safety) || {}); cur[i] = v; self.setState({ safety: cur });
+    };
+    var anyRed = RED_FLAGS.some(function (q, i) { return safety[i] === 'yes'; });
+    var allAnswered = RED_FLAGS.every(function (q, i) { return !!safety[i]; });
+    var pickBtn = function (on) {
+      return on ? { bg: wine, color: '#F3EDE3', border: wine, pressed: 'true' } : { bg: 'transparent', color: '#2A1A1C', border: 'rgba(42,26,28,0.28)', pressed: 'false' };
+    };
+    var redFlags = RED_FLAGS.map(function (q, i) {
+      var y = pickBtn(safety[i] === 'yes'), n = pickBtn(safety[i] === 'no');
+      return { text: q, yes: function () { setSafety(i, 'yes'); }, no: function () { setSafety(i, 'no'); },
+        yBg: y.bg, yColor: y.color, yBorder: y.border, yPressed: y.pressed,
+        nBg: n.bg, nColor: n.color, nBorder: n.border, nPressed: n.pressed };
+    });
+    // ===== 疼痛分數 =====
+    var pain = (st.pain === 0 || st.pain) ? st.pain : null;
+    var highPain = pain !== null && pain >= 7;
+    var painScale = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
+      var b = pickBtn(pain === n);
+      return { n: String(n), pick: function () { self.setState({ pain: n }); }, bg: b.bg, color: b.color, border: b.border, pressed: b.pressed };
+    });
+    var stopAssess = anyRed || highPain;
+
+    // ===== 動作處方：依測試判讀自動挑動作庫的影片（教練可以改這張表）=====
+    // tight = 判讀出「可能太緊」時先做的放鬆／活動度動作；weak = 判讀出「可能出力不足」時的啟動／強化動作
+    // dose 是預設組數次數，待教練確認
+    var RX_MAP = {
+      'test-sidebend': { tight: ['thoracic'], weak: ['side'] },
+      'test-trot': { tight: ['thoracic'], weak: ['deadbug', 'side'] },
+      'test-pelvis-rot': { tight: ['hiprot'], weak: ['quadhip', 'bridge1'] },
+      'test-pelvis-shift': { tight: ['hiprot'], weak: ['side', 'bridge1'] },
+      'test-abd': { tight: ['thoracic'], weak: ['side', 'plank'] }
+    };
+    var RX_DOSE = {
+      thoracic: '每邊 8–10 次，吐氣時轉，2 組', hiprot: '每邊 10–12 次，2 組', quadhip: '每邊 10 次，2 組',
+      side: '每邊 20–30 秒，2–3 組', plank: '20–30 秒，2–3 組', deadbug: '每邊 6–8 次，慢慢吐氣，2–3 組',
+      bridge1: '每邊 8–10 次，頂端停 2 秒，2–3 組', bridge2: '10–12 次，頂端停 2 秒，2–3 組'
+    };
+    var rxPick = {}, rxOrder = [];
+    var addRx = function (vid, kind, why, side) {
+      if (!VIDEOS[vid]) { return; }
+      if (!rxPick[vid]) { rxPick[vid] = { kind: kind, whys: [], sides: {} }; rxOrder.push(vid); }
+      if (rxPick[vid].whys.indexOf(why) < 0) { rxPick[vid].whys.push(why); }
+      if (side) { rxPick[vid].sides[side] = true; }
+    };
+    TEST_LIST.forEach(function (v) {
+      var r = ana[v.id] && ana[v.id].res, m = RX_MAP[v.id];
+      if (!r || !m || !r.interp || !r.interp.sides || !r.interp.sides.length) { return; }
+      var sideTxt = r.interp.sides.map(function (x) { return x === 'L' ? '左' : '右'; }).join('、');
+      m.tight.forEach(function (vid) { addRx(vid, 'tight', v.name + '：' + sideTxt + '側較差，放鬆被拉長受限的肌肉', sideTxt); });
+      m.weak.forEach(function (vid) { addRx(vid, 'weak', v.name + '：' + sideTxt + '側較差，加強出力不足的肌肉', sideTxt); });
+    });
+    // 先放鬆、再啟動；最多 5 個
+    rxOrder.sort(function (a, b) { return (rxPick[a].kind === 'tight' ? 0 : 1) - (rxPick[b].kind === 'tight' ? 0 : 1); });
+    var rxList = rxOrder.slice(0, 5).map(function (vid, i) {
+      var p = rxPick[vid], v = VIDEOS[vid];
+      return { n: String(i + 1), name: v.name, poster: v.poster,
+        kind: p.kind === 'tight' ? '放鬆・活動度' : '啟動・強化',
+        dose: RX_DOSE[vid] || '', focus: Object.keys(p.sides).length ? '較差側：' + Object.keys(p.sides).join('、') + '側（單側動作可多做 1 組）' : '',
+        whys: p.whys.map(function (w) { return { t: w }; }),
+        open: function () { self.setState({ videoOpen: vid }); } };
+    });
+    var anyAnalysis = TEST_LIST.some(function (v) { return ana[v.id] && ana[v.id].res; });
+
     return {
       wine: wine, wineDeep: wineDeep, wineNight: wineNight,
+      redFlags: redFlags, anyRed: anyRed, safetyPending: !allAnswered && !anyRed,
+      painScale: painScale, highPain: highPain, painText: pain === null ? '尚未選擇' : String(pain) + ' 分',
+      stopAssess: stopAssess,
+      rxList: rxList, hasRx: rxList.length > 0 && !stopAssess,
+      rxNone: !stopAssess && rxList.length === 0, rxNoneText: anyAnalysis ? '你分析過的測試左右大致對稱，沒有需要特別矯正的一側。維持規律訓練，建議 4–6 週後再評估一次。' : '還沒有分析結果。回到「動作測試」拍好影片並按「分析我的角度」，這裡就會自動列出你的動作。',
       nav: nav, steps: steps, chips: chips,
       isHome: st.screen === 'home', isAssess: st.screen === 'assess', isLibrary: st.screen === 'library',
       isRecord: st.screen === 'record', isAbout: st.screen === 'about', isRom: st.screen === 'rom',
       romChips: romChips, romGroups: romGroups, romCount: String(ROM_DB.length),
       step1: st.step === 0, step2: st.step === 1, step3: st.step === 2, step4: st.step === 3, step5: st.step === 4,
-      nextLabel: st.step === 4 ? '完成，查看紀錄' : '下一步',
+      nextLabel: st.step === 4 ? '完成，查看紀錄' : ((stopAssess && st.step <= 1) ? '請先就醫或諮詢教練' : '下一步'),
       next: function () {
-        if (st.step >= 4) { self.setState({ screen: 'record' }); } else { self.setState({ step: st.step + 1 }); }
+        if (st.step >= 4) { self.setState({ screen: 'record' }); return; }
+        if (stopAssess && st.step <= 1) { return; }   // 安全篩檢答「是」或疼痛 ≥ 7：不往下做測試
+        self.setState({ step: st.step + 1 });
+        try { window.scrollTo(0, 0); } catch (e) {}
       },
       prev: function () {
         if (st.step <= 0) { self.setState({ screen: 'home' }); } else { self.setState({ step: st.step - 1 }); }
@@ -1142,13 +1248,6 @@ class Component extends DCLogic {
       modalName: openId ? VIDEOS[openId].name : '', modalRegion: openId ? VIDEOS[openId].region : '',
       closeVideo: function () { self.setState({ videoOpen: null }); },
       libraryCards: libraryCards,
-      redFlags: [
-        { text: '會陰周圍麻木，或大小便失控？' },
-        { text: '手腳無力持續加重？' },
-        { text: '胸痛，或臉部歪斜、說話不清等中風徵象？' },
-        { text: '發燒合併劇烈疼痛，或近期有重大外傷？' }
-      ],
-      painScale: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return { n: String(n) }; }),
       scoreAreas: [['肩頸', ['test-abd']], ['胸椎', ['test-trot']], ['腰背', ['test-sidebend']], ['髖', ['test-pelvis-rot', 'test-pelvis-shift']]].map(function (d) {
         var got = d[1].filter(function (id) { return ana[id] && ana[id].res && ana[id].res.score; });
         if (!got.length) { return { name: d[0], score: '—', from: '尚未分析' }; }
@@ -1156,7 +1255,7 @@ class Component extends DCLogic {
         return { name: d[0], score: String(sc), from: '依 ' + got.map(function (id) { return testById[id].name; }).join('、') };
       }),
       analysisRows: analysisRows, noAnalysis: analysisRows.length === 0,
-      rx: [{ n: '1' }, { n: '2' }, { n: '3' }]
+      rxDummy: null
     };
   }
 }
