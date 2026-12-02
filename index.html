@@ -13,6 +13,9 @@ body{margin:0;background:#F3EDE3}
 </style>
 <script src="assets/3bef27f4f2b7e1cb057c807c8fda8364.js"></script>
 <script src="assets/dcad6fc8969928d28e932083f62a8ab4.js"></script>
+<script src="supabase-2.120.0.js"></script>
+<script src="config.js"></script>
+<script src="cloud.js"></script>
 <script src="morphdom-umd.min.js"></script>
 <script src="dc-lite.js"></script>
 </head>
@@ -42,6 +45,49 @@ body{margin:0;background:#F3EDE3}
   </header>
 
   <main>
+  <!-- ======================= 學員私人檔案：輸入密碼／同意個資 ======================= -->
+  <sc-if value="{{profGate}}" hint-placeholder-val="{{ false }}">
+    <section style="max-width: 560px; margin: 0 auto; padding: 40px 24px 8px">
+      <div style="padding: 28px; background: #FBF8F2; border: 1px solid {{wine}}; display: flex; flex-direction: column; gap: 16px">
+        <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 19px; letter-spacing: 0.12em; color: {{wine}}">PRIVATE FILE</span>
+        <sc-if value="{{profNeedPin}}" hint-placeholder-val="{{ true }}">
+          <h2 style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 24px; font-weight: 700">打開你的私人檔案</h2>
+          <p style="margin: 0; color: #6E5A55; font-size: 15px; line-height: 1.7">請輸入教練給你的 4 位數密碼。這台手機會記住，下次不用再輸入。</p>
+          <label for="pin-in" style="font-size: 14px; color: #2A1A1C">密碼</label>
+          <input id="pin-in" type="password" inputmode="numeric" autocomplete="off" maxlength="4" value="{{pinVal}}" onInput="{{pinInput}}" style="font: inherit; font-family: 'JetBrains Mono', monospace; font-size: 28px; letter-spacing: 0.5em; text-align: center; padding: 10px; border: 1px solid rgba(42,26,28,0.3); background: #FFFFFF; color: #2A1A1C; max-width: 220px">
+          <button onClick="{{pinSubmit}}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 2px; background: {{wine}}; color: #F3EDE3; font: inherit; font-weight: 500; letter-spacing: 0.12em; cursor: pointer">打開檔案</button>
+        </sc-if>
+        <sc-if value="{{profLoading}}" hint-placeholder-val="{{ false }}">
+          <p role="status" style="margin: 0; color: {{wine}}; font-size: 15px">讀取中…</p>
+        </sc-if>
+        <sc-if value="{{profConsent}}" hint-placeholder-val="{{ false }}">
+          <h2 style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 24px; font-weight: 700">{{profName}}，歡迎</h2>
+          <div style="font-size: 14px; line-height: 1.8; color: #2A1A1C; display: flex; flex-direction: column; gap: 6px">
+            <span>使用前請先看過這段說明：</span>
+            <span>1. 你在這裡存的評估結果（問卷答案、疼痛分數、關節角度、分數與骨架截圖）只有你和教練 Isaac 看得到，用來安排你的訓練。</span>
+            <span>2. 你拍的影片只在你的手機上分析，不會上傳。</span>
+            <span>3. 這條連結和密碼就是你的鑰匙，請不要轉傳。遺失或想停用，跟教練說，教練可以讓舊連結立刻失效。</span>
+            <span>4. 你可以隨時請教練刪除你的資料。</span>
+          </div>
+          <button onClick="{{consentOk}}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 2px; background: {{wine}}; color: #F3EDE3; font: inherit; font-weight: 500; letter-spacing: 0.12em; cursor: pointer">我同意，開始使用</button>
+        </sc-if>
+        <sc-if value="{{profInvalid}}" hint-placeholder-val="{{ false }}">
+          <h2 style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 22px; font-weight: 700">這條連結已經失效</h2>
+          <p style="margin: 0; color: #6E5A55; font-size: 15px; line-height: 1.7">請跟教練拿新的連結。你還是可以先使用網站的評估與動作庫，只是結果不會存進檔案。</p>
+          <button onClick="{{forgetDevice}}" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border: 1px solid {{wine}}; background: transparent; color: {{wine}}; font: inherit; cursor: pointer">知道了</button>
+        </sc-if>
+        <sc-if value="{{profHasErr}}" hint-placeholder-val="{{ false }}">
+          <p role="alert" style="margin: 0; color: #8A1C1C; font-size: 14px">{{profErr}}</p>
+        </sc-if>
+      </div>
+    </section>
+  </sc-if>
+  <sc-if value="{{profReady}}" hint-placeholder-val="{{ false }}">
+    <div style="max-width: 1100px; margin: 0 auto; padding: 14px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px">
+      <span style="font-size: 13px; letter-spacing: 0.06em; padding: 5px 12px; background: {{wine}}; color: #F3EDE3">{{profName}} 的私人檔案</span>
+      <button onClick="{{goRecord}}" style="min-height: 36px; padding: 0 12px; border: 0; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer">看我的訓練與紀錄</button>
+    </div>
+  </sc-if>
   <!-- ======================= 首頁 ======================= -->
   <sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}">
 
@@ -643,6 +689,26 @@ body{margin:0;background:#F3EDE3}
             </div>
             <p style="margin: 0; color: #6E5A55; font-size: 14px; font-weight: 300">每個動作 1～5 分。5 分：左右對稱且達標準；4 分：輕微不對稱或未達標準 10° 以內；3 分：明顯不對稱或未達標準 10～20°；2 分：左右差很大或未達標準超過 20°；1 分：做不出動作或動作時疼痛（請自評或由教練判定）。部位分數取該部位測試中最低的一項。</p>
 
+            <sc-if value="{{hasCloud}}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; flex-direction: column; gap: 8px; padding: 18px; background: #EAE1D3">
+                <sc-if value="{{canSave}}" hint-placeholder-val="{{ false }}">
+                  <button onClick="{{saveAssessment}}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 2px; background: {{wine}}; color: #F3EDE3; font: inherit; font-weight: 500; letter-spacing: 0.12em; cursor: pointer">存到我的檔案</button>
+                  <span style="font-size: 13px; color: #6E5A55">會存問卷、疼痛分數、角度、分數、判讀與骨架截圖，影片不會上傳。教練會看到這次結果。</span>
+                </sc-if>
+                <sc-if value="{{saveBusy}}" hint-placeholder-val="{{ false }}">
+                  <span role="status" style="color: {{wine}}">儲存中…</span>
+                </sc-if>
+                <sc-if value="{{saveDone}}" hint-placeholder-val="{{ false }}">
+                  <span role="status" style="color: {{wine}}; font-weight: 500">已存到你的檔案，教練看得到這次結果。</span>
+                </sc-if>
+                <sc-if value="{{saveHasErr}}" hint-placeholder-val="{{ false }}">
+                  <span role="alert" style="color: #8A1C1C">{{saveErr}}</span>
+                </sc-if>
+                <sc-if value="{{saveNeedLink}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 14px; color: #2A1A1C">想保存這次結果，請用教練給你的私人連結打開網站。</span>
+                </sc-if>
+              </div>
+            </sc-if>
             <!-- 動作測試的自動角度分析結果 -->
             <div style="display: flex; flex-direction: column; gap: 12px">
               <h3 style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 21px; font-weight: 700">角度分析</h3>
@@ -836,25 +902,79 @@ body{margin:0;background:#F3EDE3}
       <div style="display: flex; flex-direction: column; gap: 12px">
         <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 19px; letter-spacing: 0.12em; color: {{wine}}">YOUR RECORD</span>
         <h1 style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: clamp(30px, 4.4vw, 46px); font-weight: 700">我的紀錄</h1>
-        <p style="margin: 0; color: #6E5A55; font-weight: 300">每次評估的分數會存在你自己的裝置上，用來看進步趨勢。</p>
+        <sc-if value="{{profReady}}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 0; color: #6E5A55; font-weight: 300">{{profName}} 的私人檔案。只有你和教練看得到。</p>
+        </sc-if>
+        <sc-if value="{{profNoLink}}" hint-placeholder-val="{{ true }}">
+          <p style="margin: 0; color: #6E5A55; font-weight: 300; line-height: 1.8">想保存每次評估、看教練幫你排的訓練，請用教練傳給你的私人連結打開這個網站。沒有連結也可以做評估，只是結果不會保存。</p>
+        </sc-if>
       </div>
-      <div style="border: 1px solid rgba(42,26,28,0.12); background: #FBF8F2; padding: 8px 24px 24px; overflow-x: auto">
-        <table style="width: 100%; min-width: 520px; border-collapse: collapse; font-size: 15px">
-          <thead>
-            <tr style="text-align: left">
-              <th style="padding: 16px 8px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.2em; font-weight: 400; color: {{wine}}">日期</th>
-              <th style="padding: 16px 8px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.2em; font-weight: 400; color: {{wine}}">肩頸</th>
-              <th style="padding: 16px 8px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.2em; font-weight: 400; color: {{wine}}">胸椎</th>
-              <th style="padding: 16px 8px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.2em; font-weight: 400; color: {{wine}}">腰背</th>
-              <th style="padding: 16px 8px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.2em; font-weight: 400; color: {{wine}}">髖</th>
-              <th style="padding: 16px 8px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.2em; font-weight: 400; color: {{wine}}">疼痛</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td colspan="6" style="padding: 40px 8px; text-align: center; color: #6E5A55; font-weight: 300">還沒有紀錄。完成第一次評估後會出現在這裡。</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <sc-if value="{{profReady}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; border-bottom: 1px solid {{wine}}; padding-bottom: 10px">
+            <h2 style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 24px; font-weight: 700">教練幫你排的訓練</h2>
+            <span style="font-size: 13px; color: #6E5A55">{{planDate}}</span>
+          </div>
+          <sc-if value="{{noPlan}}" hint-placeholder-val="{{ false }}">
+            <p style="margin: 0; color: #6E5A55">教練還沒幫你排訓練。先完成評估，教練看過後會更新在這裡。</p>
+          </sc-if>
+          <sc-if value="{{hasPlanNote}}" hint-placeholder-val="{{ false }}">
+            <p style="margin: 0; padding: 14px 18px; background: #EAE1D3; color: #2A1A1C; line-height: 1.8; white-space: pre-line">{{planNote}}</p>
+          </sc-if>
+          <sc-for list="{{planItems}}" as="p" hint-placeholder-count="3">
+            <div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px 18px; padding: 14px 0; border-bottom: 1px solid rgba(42,26,28,0.10)">
+              <sc-if value="{{p.hasVideo}}" hint-placeholder-val="{{ true }}">
+                <button onClick="{{p.open}}" aria-label="播放{{p.name}}示範影片" style="position: relative; flex: 0 0 140px; aspect-ratio: 2.39 / 1; padding: 0; border: 0; cursor: pointer; background: {{wineDeep}}; overflow: hidden">
+                  <img src="{{p.poster}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+                  <span style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 32px; height: 32px; border-radius: 50%; background: rgba(243,237,227,0.92); color: {{wine}}; display: flex; align-items: center; justify-content: center">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
+                  </span>
+                </button>
+              </sc-if>
+              <div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 4px">
+                <strong style="font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 18px; font-weight: 700">{{p.n}}. {{p.name}}</strong>
+                <span style="font-size: 15px; color: {{wine}}">{{p.dose}}</span>
+                <span style="font-size: 14px; color: #6E5A55; white-space: pre-line">{{p.note}}</span>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; padding-bottom: 10px; border-bottom: 1px solid {{wine}}; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 24px; font-weight: 700">評估紀錄</h2>
+          <div style="border: 1px solid rgba(42,26,28,0.12); background: #FBF8F2; padding: 8px 16px 16px; overflow-x: auto">
+            <div style="min-width: 420px; display: grid; grid-template-columns: 1.4fr repeat(5, minmax(0, 1fr)); font-size: 15px">
+              <span style="padding: 12px 6px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; color: {{wine}}">日期</span><span style="padding: 12px 6px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; color: {{wine}}">肩頸</span><span style="padding: 12px 6px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; color: {{wine}}">胸椎</span><span style="padding: 12px 6px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; color: {{wine}}">腰背</span><span style="padding: 12px 6px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; color: {{wine}}">髖</span><span style="padding: 12px 6px; border-bottom: 1px solid {{wine}}; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; color: {{wine}}">疼痛</span>
+              <sc-for list="{{history}}" as="h" hint-placeholder-count="2">
+                <span style="padding: 10px 6px; border-bottom: 1px solid rgba(42,26,28,0.10); font-family: 'JetBrains Mono', monospace; font-size: 13px">{{h.date}}</span>
+                <sc-for list="{{h.cells}}" as="c" hint-placeholder-count="4">
+                  <span style="padding: 10px 6px; border-bottom: 1px solid rgba(42,26,28,0.10); font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 600; color: {{wine}}">{{c.v}}</span>
+                </sc-for>
+                <span style="padding: 10px 6px; border-bottom: 1px solid rgba(42,26,28,0.10)">{{h.pain}}</span>
+              </sc-for>
+            </div>
+            <sc-if value="{{noHistory}}" hint-placeholder-val="{{ false }}">
+              <p style="margin: 0; padding: 28px 8px; text-align: center; color: #6E5A55; font-weight: 300">還沒有紀錄。完成評估後按「存到我的檔案」就會出現在這裡。</p>
+            </sc-if>
+          </div>
+          <sc-for list="{{history}}" as="h" hint-placeholder-count="1">
+            <sc-if value="{{h.hasTests}}" hint-placeholder-val="{{ true }}">
+              <details style="border: 1px solid rgba(42,26,28,0.12); background: #FBF8F2; padding: 12px 16px">
+                <summary style="cursor: pointer; font-weight: 500; color: {{wine}}">{{h.date}} 評估細節</summary>
+                <div style="display: flex; flex-direction: column; gap: 10px; padding-top: 10px">
+                  <sc-for list="{{h.tests}}" as="x" hint-placeholder-count="2">
+                    <div style="display: flex; flex-direction: column; gap: 2px; padding-top: 8px; border-top: 1px solid rgba(42,26,28,0.08)">
+                      <strong style="font-size: 15px">{{x.name}}</strong>
+                      <span style="font-size: 14px; color: {{wine}}">{{x.line}}</span>
+                      <span style="font-size: 13px; color: #6E5A55; line-height: 1.6">{{x.summary}}</span>
+                    </div>
+                  </sc-for>
+                </div>
+              </details>
+            </sc-if>
+          </sc-for>
+        </div>
+        <button onClick="{{forgetDevice}}" style="align-self: flex-start; min-height: 40px; padding: 0 14px; border: 1px solid rgba(42,26,28,0.28); background: transparent; color: #6E5A55; font: inherit; font-size: 13px; cursor: pointer">在這台裝置登出（之後要用連結和密碼重新打開）</button>
+      </sc-if>
       <div style="display: flex">
         <button onClick="{{goAssess}}" style="border: 0; border-radius: 2px; padding: 0 28px; min-height: 50px; font: inherit; font-weight: 500; letter-spacing: 0.14em; cursor: pointer; background: {{wine}}; color: #F3EDE3">開始第一次評估</button>
       </div>
@@ -951,6 +1071,24 @@ body{margin:0;background:#F3EDE3}
 <script>
 
 class Component extends DCLogic {
+  // 學員私人檔案：只有公開網站載入 ChangfitCloud；設計畫布裡沒有，這些功能會自動隱藏
+  componentDidMount() {
+    var c = window.ChangfitCloud;
+    if (!c || !c.token) { return; }
+    var pin = c.savedPin();
+    if (pin) { this.openProfile(pin); } else { this.setState({ prof: { status: 'pin' } }); }
+  }
+  openProfile(pin) {
+    var self = this, c = window.ChangfitCloud;
+    self.setState({ prof: Object.assign({}, self.state.prof || {}, { status: 'loading', err: '' }) });
+    c.open(pin).then(function (d) {
+      if (d.error) {
+        self.setState({ prof: { status: d.error === 'invalid_link' ? 'invalid' : 'pin', err: d.message } });
+        return;
+      }
+      self.setState({ prof: { status: d.consented ? 'ready' : 'consent', pin: pin, name: d.name, plan: d.plan || {}, assessments: d.assessments || [] }, pinVal: '' });
+    });
+  }
   renderVals() {
     var wine = this.props.wine ?? '#6B1E2A';
     var shade = function (hex, f) {
@@ -1362,11 +1500,78 @@ class Component extends DCLogic {
     });
     var anyAnalysis = TEST_LIST.some(function (v) { return ana[v.id] && ana[v.id].res; });
 
+    // ===== 學員私人檔案 =====
+    var cloud = window.ChangfitCloud || null;
+    var prof = st.prof || { status: cloud && cloud.token ? 'pin' : 'none' };
+    var profReady = prof.status === 'ready';
+    var fmtDate = function (iso) { try { var d = new Date(iso); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); } catch (e) { return ''; } };
+    var planItems = ((prof.plan && prof.plan.items) || []).map(function (it, i) {
+      var v = it.video && VIDEOS[it.video];
+      return { n: String(i + 1), name: it.name || (v ? v.name : '動作'), dose: it.dose || '', note: it.note || '',
+        hasVideo: !!v, poster: v ? v.poster : '', open: function () { if (v) { self.setState({ videoOpen: it.video }); } } };
+    });
+    var AREA = ['肩頸', '胸椎', '腰背', '髖'];
+    var history = (prof.assessments || []).map(function (a) {
+      var d = a.data || {}, sc = d.scores || {};
+      var tests = Object.keys(d.tests || {}).map(function (id) {
+        var x = d.tests[id];
+        return { name: x.name, line: (x.score ? '評分 ' + x.score + ' / 5・' : '') + (x.verdict || ''), summary: x.summary || '' };
+      });
+      return { date: fmtDate(a.created_at), cells: AREA.map(function (k) { return { v: sc[k] ? sc[k] + '' : '—' }; }),
+        pain: (d.pain === 0 || d.pain) ? d.pain + '' : '—', tests: tests, hasTests: tests.length > 0 };
+    });
+    var saveAssessment = function () {
+      if (!cloud || !profReady) { return; }
+      var tests = {};
+      TEST_LIST.forEach(function (v) {
+        var r = ana[v.id] && ana[v.id].res; if (!r) { return; }
+        tests[v.id] = { name: v.name, labels: r.labels, left: r.left, right: r.right, diff: r.diff, diffLabel: r.diffLabel || '左右差',
+          score: r.score, verdict: r.verdict, summary: r.interp ? r.interp.summary : '', focus: r.interp ? r.interp.focus : '',
+          groups: r.interp ? r.interp.groups : [], snapL: r.snapL, snapR: r.snapR };
+      });
+      var scores = {};
+      [['肩頸', ['test-abd']], ['胸椎', ['test-trot']], ['腰背', ['test-sidebend']], ['髖', ['test-pelvis-rot', 'test-pelvis-shift', 'test-pelvis-tilt']]].forEach(function (d) {
+        var got = d[1].filter(function (id) { return tests[id] && tests[id].score; });
+        if (got.length) { scores[d[0]] = Math.min.apply(null, got.map(function (id) { return tests[id].score; })); }
+      });
+      var data = { date: new Date().toISOString(), pain: pain, bodyParts: pickedList, scores: scores, tests: tests,
+        rx: rxList.map(function (r) { return r.name; }) };
+      self.setState({ saving: 'busy' });
+      cloud.save(prof.pin, data).then(function (res) {
+        if (res.error) { self.setState({ saving: 'err', saveErr: res.message }); return; }
+        var p = Object.assign({}, self.state.prof);
+        p.assessments = [{ id: res.id, created_at: data.date, data: data }].concat(p.assessments || []);
+        self.setState({ saving: 'done', prof: p });
+      });
+    };
+
     return {
       wine: wine, wineDeep: wineDeep, wineNight: wineNight,
       redFlags: redFlags, anyRed: anyRed, safetyPending: !allAnswered && !anyRed,
       painScale: painScale, highPain: highPain, painText: pain === null ? '尚未選擇' : String(pain) + ' 分',
       stopAssess: stopAssess,
+      hasCloud: !!cloud, profReady: profReady, profName: prof.name || '',
+      profNeedPin: prof.status === 'pin', profLoading: prof.status === 'loading', profConsent: prof.status === 'consent',
+      profInvalid: prof.status === 'invalid', profErr: prof.err || '', profHasErr: !!prof.err,
+      profNoLink: prof.status === 'none', profGate: ['pin', 'loading', 'consent', 'invalid'].indexOf(prof.status) >= 0,
+      pinVal: st.pinVal || '',
+      pinInput: function (e) { self.setState({ pinVal: String(e.target.value || '').replace(/[^0-9]/g, '').slice(0, 4) }); },
+      pinSubmit: function () { var p = (self.state && self.state.pinVal) || ''; if (p.length === 4) { self.openProfile(p); } },
+      consentOk: function () {
+        var c = window.ChangfitCloud; self.setState({ prof: Object.assign({}, prof, { status: 'loading' }) });
+        c.consent(prof.pin).then(function (r) {
+          if (r.error) { self.setState({ prof: Object.assign({}, prof, { status: 'consent', err: r.message }) }); return; }
+          self.setState({ prof: Object.assign({}, prof, { status: 'ready', err: '' }) });
+        });
+      },
+      forgetDevice: function () { if (cloud) { cloud.forget(); } self.setState({ prof: { status: 'none' }, saving: null }); },
+      planItems: planItems, hasPlan: planItems.length > 0, noPlan: planItems.length === 0,
+      planNote: (prof.plan && prof.plan.note) || '', hasPlanNote: !!(prof.plan && prof.plan.note),
+      planDate: prof.plan && prof.plan.updated_at && planItems.length ? '教練更新於 ' + fmtDate(prof.plan.updated_at) : '',
+      history: history, hasHistory: history.length > 0, noHistory: history.length === 0,
+      canSave: profReady && anyAnalysis && st.saving !== 'busy' && st.saving !== 'done', saveAssessment: saveAssessment,
+      saveBusy: st.saving === 'busy', saveDone: st.saving === 'done', saveErr: st.saving === 'err' ? (st.saveErr || '儲存失敗') : '', saveHasErr: st.saving === 'err',
+      saveNeedLink: !profReady && anyAnalysis,
       rxList: rxList, hasRx: rxList.length > 0 && !stopAssess,
       rxNone: !stopAssess && rxList.length === 0, rxNoneText: anyAnalysis ? '你分析過的測試左右大致對稱，沒有需要特別矯正的一側。維持規律訓練，建議 4–6 週後再評估一次。' : '還沒有分析結果。回到「動作測試」拍好影片並按「分析我的角度」，這裡就會自動列出你的動作。',
       nav: nav, steps: steps, chips: chips,

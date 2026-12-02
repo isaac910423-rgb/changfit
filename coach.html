@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>chang.fit 教練管理</title>
+<meta name="theme-color" content="#6B1E2A">
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --wine: #6B1E2A; --ivory: #F3EDE3; --paper: #FBF8F2; --ink: #2A1A1C; --mute: #6E5A55; --line: rgba(42,26,28,0.14); --sand: #EAE1D3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ivory); color: var(--ink); font-family: 'Noto Sans TC', system-ui, sans-serif; font-size: 15px; line-height: 1.6; }
+  h1, h2, h3 { font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; margin: 0; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  header .brand { font-family: 'LXGW WenKai TC', serif; font-size: 20px; color: var(--wine); letter-spacing: 0.1em; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 80px; }
+  .card { background: var(--paper); border: 1px solid var(--line); padding: 20px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .side { flex: 1 1 260px; max-width: 360px; display: flex; flex-direction: column; gap: 14px; }
+  .detail { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+  button, .btn { font: inherit; min-height: 44px; padding: 0 18px; border: 0; background: var(--wine); color: var(--ivory); cursor: pointer; letter-spacing: 0.06em; border-radius: 2px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+  button.ghost, .btn.ghost { background: transparent; color: var(--wine); border: 1px solid var(--wine); }
+  button.small { min-height: 34px; padding: 0 10px; font-size: 13px; }
+  button.danger { background: transparent; color: #8A1C1C; border: 1px solid #8A1C1C; }
+  input, textarea, select { font: inherit; padding: 10px 12px; border: 1px solid rgba(42,26,28,0.3); background: #fff; color: var(--ink); border-radius: 2px; width: 100%; }
+  textarea { min-height: 70px; resize: vertical; }
+  label { font-size: 13px; color: var(--mute); display: block; margin-bottom: 4px; }
+  .muted { color: var(--mute); font-size: 13px; }
+  .student { width: 100%; text-align: left; background: transparent; color: var(--ink); border: 1px solid var(--line); justify-content: space-between; padding: 10px 14px; min-height: 52px; }
+  .student.on { border-color: var(--wine); background: var(--paper); }
+  .student small { color: var(--mute); }
+  .plan-item { display: grid; grid-template-columns: 1.3fr 1fr 1.4fr auto; gap: 8px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  @media (max-width: 640px) { .plan-item { grid-template-columns: 1fr; } }
+  .assess { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .scores { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 13px; padding: 3px 10px; border: 1px solid var(--wine); color: var(--wine); }
+  .test { padding: 10px 12px; background: #fff; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+  .snaps { display: flex; gap: 6px; flex-wrap: wrap; }
+  .snaps img { width: 120px; height: auto; background: #000; }
+  .notice { padding: 16px 18px; background: var(--wine); color: var(--ivory); display: flex; flex-direction: column; gap: 8px; }
+  .notice code { font-family: 'JetBrains Mono', monospace; font-size: 13px; word-break: break-all; background: rgba(255,255,255,0.12); padding: 6px 8px; display: block; }
+  .notice .pin { font-family: 'JetBrains Mono', monospace; font-size: 26px; letter-spacing: 0.3em; }
+  .notice button, .notice .btn { background: var(--ivory); color: var(--wine); }
+  .err { color: #8A1C1C; }
+  details summary { cursor: pointer; color: var(--wine); }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">CHANG.FIT 教練管理</span>
+  <span id="who" class="muted"></span>
+</header>
+<main id="app"><p class="muted">載入中…</p></main>
+<script src="supabase-2.120.0.js"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+  'use strict';
+  // 動作庫（和網站的 VIDEO_LIST 對應；新增影片時這裡也要加）
+  var LIB = [['side', '側棒式（肩關節）'], ['plank', '棒式'], ['deadbug', '死蟲'], ['thoracic', '側躺胸椎活動度'],
+    ['bridge2', '雙腳橋式'], ['bridge1', '單腳橋式'], ['hiprot', '側躺髖內外轉'], ['quadhip', '四足跪髖內外轉']];
+  var LIBNAME = {}; LIB.forEach(function (x) { LIBNAME[x[0]] = x[1]; });
+  var cfg = window.CHANGFIT_CONFIG;
+  var sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
+  var app = document.getElementById('app'), who = document.getElementById('who');
+  var S = { students: [], sel: null, plan: null, assess: [], notice: null, msg: '', busy: false };
+  var siteBase = location.href.split('#')[0].split('?')[0].replace(/coach\.html$/, '');
+
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(iso) { if (!iso) return ''; var d = new Date(iso); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function linkOf(tok) { return siteBase + '#k=' + tok; }
+
+  // ---------- 登入 ----------
+  function viewLogin(msg) {
+    who.textContent = '';
+    app.innerHTML = '<div class="card" style="max-width:460px;margin:40px auto;display:flex;flex-direction:column;gap:14px">' +
+      '<h1 style="font-size:24px">教練登入</h1>' +
+      '<p class="muted" style="margin:0">輸入你的 Email，系統會寄一封登入信給你，點信裡的連結就會回到這裡。</p>' +
+      '<div><label for="em">Email</label><input id="em" type="email" autocomplete="email" placeholder="you@example.com"></div>' +
+      '<button id="send">寄登入連結</button>' +
+      (msg ? '<p class="' + (msg.err ? 'err' : 'muted') + '" style="margin:0">' + esc(msg.text) + '</p>' : '') + '</div>';
+    document.getElementById('send').onclick = function () {
+      var em = document.getElementById('em').value.trim();
+      if (!em) return;
+      this.disabled = true;
+      sb.auth.signInWithOtp({ email: em, options: { emailRedirectTo: location.href.split('#')[0] } }).then(function (r) {
+        viewLogin(r.error ? { err: true, text: '寄送失敗：' + r.error.message } : { text: '已寄出，請到 ' + em + ' 收信並點連結（可能在垃圾郵件匣）。' });
+      });
+    };
+  }
+
+  // ---------- 主畫面 ----------
+  async function loadStudents() {
+    var r = await sb.from('students').select('id,name,note,created_at,consent_at').order('created_at', { ascending: false });
+    S.students = r.data || [];
+    var a = await sb.from('assessments').select('student_id,created_at').order('created_at', { ascending: false });
+    var last = {}; (a.data || []).forEach(function (x) { if (!last[x.student_id]) last[x.student_id] = x.created_at; });
+    S.students.forEach(function (s) { s.last = last[s.id] || null; });
+  }
+  async function selectStudent(id) {
+    S.sel = id; S.notice = null; S.msg = '';
+    var p = await sb.from('plans').select('*').eq('student_id', id).maybeSingle();
+    S.plan = p.data || { student_id: id, items: [], note: '' };
+    var a = await sb.from('assessments').select('*').eq('student_id', id).order('created_at', { ascending: false });
+    S.assess = a.data || [];
+    render();
+  }
+  function current() { return S.students.filter(function (s) { return s.id === S.sel; })[0]; }
+
+  function render() {
+    var list = S.students.map(function (s) {
+      return '<button class="student' + (s.id === S.sel ? ' on' : '') + '" data-id="' + s.id + '"><span>' + esc(s.name) +
+        (s.consent_at ? '' : ' <small>（還沒打開過）</small>') + '</span><small>' + (s.last ? '最近評估 ' + fmt(s.last).split(' ')[0] : '尚無評估') + '</small></button>';
+    }).join('') || '<p class="muted">還沒有學員。</p>';
+    var side = '<div class="side"><div class="card" style="display:flex;flex-direction:column;gap:10px">' +
+      '<h2 style="font-size:19px">新增學員</h2>' +
+      '<div><label for="nn">名字</label><input id="nn" placeholder="例如：王小明"></div>' +
+      '<div><label for="no">備註（只有你看得到）</label><input id="no" placeholder="例如：右膝舊傷、想練跑步"></div>' +
+      '<button id="add">建立並產生私人連結</button></div>' +
+      '<div style="display:flex;flex-direction:column;gap:6px"><h2 style="font-size:19px">學員（' + S.students.length + '）</h2>' + list + '</div></div>';
+    var st = current(), detail = '';
+    if (!st) detail = '<div class="detail"><div class="card"><p class="muted" style="margin:0">從左邊選一位學員，或新增學員。</p></div></div>';
+    else {
+      var notice = S.notice ? '<div class="notice"><strong>' + esc(st.name) + ' 的私人連結和密碼（只會顯示這一次，請現在傳給學員）</strong>' +
+        '<code id="lnk">' + esc(linkOf(S.notice.token)) + '</code><span>密碼：<span class="pin">' + esc(S.notice.pin) + '</span></span>' +
+        '<div class="row"><button id="copy" class="small">複製連結＋密碼</button>' +
+        '<a class="btn small" target="_blank" rel="noopener" href="https://line.me/R/share?text=' + encodeURIComponent(shareText(st.name, S.notice)) + '">用 LINE 傳</a></div>' +
+        '<span style="font-size:13px">之後忘記了，可以按「重新產生連結」，舊的會立刻失效。</span></div>' : '';
+      var items = (S.plan.items || []).map(function (it, i) {
+        var opts = '<option value="">（自訂動作，不連影片）</option>' + LIB.map(function (x) { return '<option value="' + x[0] + '"' + (it.video === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('');
+        return '<div class="plan-item" data-i="' + i + '">' +
+          '<div><label>動作</label><select data-f="video">' + opts + '</select><input data-f="name" style="margin-top:6px" placeholder="動作名稱" value="' + esc(it.name || '') + '"></div>' +
+          '<div><label>組數／次數</label><input data-f="dose" placeholder="例如：每邊 10 次 × 3 組" value="' + esc(it.dose || '') + '"></div>' +
+          '<div><label>提醒</label><textarea data-f="note" placeholder="例如：吐氣時再轉">' + esc(it.note || '') + '</textarea></div>' +
+          '<div class="row" style="flex-direction:column;align-items:stretch;gap:4px;padding-top:20px"><button class="small ghost" data-act="up">上移</button><button class="small danger" data-act="del">刪除</button></div></div>';
+      }).join('');
+      var assess = S.assess.map(function (a) {
+        var d = a.data || {}, sc = d.scores || {};
+        var tests = Object.keys(d.tests || {}).map(function (id) {
+          var x = d.tests[id];
+          var groups = (x.groups || []).map(function (g) { return '<div><strong style="font-size:13px">' + esc(g.title) + '</strong>' + (g.items || []).map(function (m) { return '<div class="muted" style="padding-left:10px">' + esc(m) + '</div>'; }).join('') + '</div>'; }).join('');
+          var snaps = [x.snapL, x.snapR].filter(Boolean).map(function (u) { return '<img src="' + esc(u) + '" alt="骨架截圖">'; }).join('');
+          return '<div class="test"><strong>' + esc(x.name) + (x.score ? '　評分 ' + x.score + ' / 5' : '') + '</strong>' +
+            '<span>' + esc((x.labels || [])[0]) + ' ' + esc(x.left) + '°・' + esc((x.labels || [])[1]) + ' ' + esc(x.right) + '°・' + esc(x.diffLabel || '左右差') + ' ' + esc(x.diff) + '°</span>' +
+            '<span style="color:var(--wine)">' + esc(x.verdict) + '</span><span class="muted">' + esc(x.summary) + '</span>' +
+            (groups ? '<details><summary>可能相關肌肉</summary>' + groups + '</details>' : '') + (snaps ? '<div class="snaps">' + snaps + '</div>' : '') + '</div>';
+        }).join('');
+        return '<div class="assess"><div class="row" style="justify-content:space-between"><strong>' + fmt(a.created_at) + '</strong><button class="small danger" data-del-assess="' + a.id + '">刪除這筆</button></div>' +
+          '<div class="scores">' + ['肩頸', '胸椎', '腰背', '髖'].map(function (k) { return '<span class="chip">' + k + ' ' + (sc[k] || '—') + '</span>'; }).join('') +
+          '<span class="chip">疼痛 ' + ((d.pain === 0 || d.pain) ? d.pain : '—') + '</span></div>' +
+          (d.bodyParts && d.bodyParts.length ? '<span class="muted">常不舒服的部位：' + esc(d.bodyParts.join('、')) + '</span>' : '') +
+          (d.rx && d.rx.length ? '<span class="muted">網站自動處方：' + esc(d.rx.join('、')) + '</span>' : '') + tests + '</div>';
+      }).join('') || '<p class="muted" style="margin:0">這位學員還沒有存過評估。</p>';
+      detail = '<div class="detail">' + notice +
+        '<div class="card" style="display:flex;flex-direction:column;gap:12px"><div class="row" style="justify-content:space-between"><h2 style="font-size:22px">' + esc(st.name) + '</h2>' +
+        '<span class="muted">建立於 ' + fmt(st.created_at) + (st.consent_at ? '・已同意個資說明' : '・還沒打開過連結') + '</span></div>' +
+        '<div class="row" style="align-items:flex-end"><div style="flex:1 1 160px"><label for="en">名字</label><input id="en" value="' + esc(st.name) + '"></div>' +
+        '<div style="flex:2 1 220px"><label for="eno">備註（只有你看得到）</label><input id="eno" value="' + esc(st.note || '') + '"></div><button id="saveInfo" class="ghost">儲存</button></div>' +
+        '<div class="row"><button id="reset" class="ghost">重新產生連結和密碼</button><button id="delStu" class="danger">刪除這位學員</button></div></div>' +
+        '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2 style="font-size:20px">訓練菜單</h2><span class="muted">' + (S.plan.updated_at ? '上次更新 ' + fmt(S.plan.updated_at) : '') + '</span></div>' +
+        '<div><label for="pn">給學員的話</label><textarea id="pn" placeholder="例如：這兩週先把右側髖內轉練起來，每週 3 次。">' + esc(S.plan.note || '') + '</textarea></div>' +
+        '<div id="items">' + items + '</div>' +
+        '<div class="row"><button id="addItem" class="ghost">＋ 加一個動作</button><button id="savePlan">儲存菜單（學員馬上看得到）</button></div></div>' +
+        '<div class="card" style="display:flex;flex-direction:column;gap:6px"><h2 style="font-size:20px">評估紀錄（' + S.assess.length + '）</h2>' + assess + '</div></div>';
+    }
+    app.innerHTML = (S.msg ? '<p class="' + (S.msgErr ? 'err' : 'muted') + '">' + esc(S.msg) + '</p>' : '') + '<div class="layout">' + side + detail + '</div>';
+    bind();
+  }
+  function shareText(name, n) { return name + ' 你好，這是你的 chang.fit 私人檔案連結：\n' + linkOf(n.token) + '\n密碼：' + n.pin + '\n請不要轉傳給別人。'; }
+  function readItems() {
+    return Array.prototype.map.call(document.querySelectorAll('.plan-item'), function (row) {
+      var g = function (f) { return row.querySelector('[data-f="' + f + '"]').value.trim(); };
+      var v = g('video');
+      return { video: v || null, name: g('name') || (v ? LIBNAME[v] : ''), dose: g('dose'), note: g('note') };
+    });
+  }
+  function flash(t, err) { S.msg = t; S.msgErr = !!err; render(); }
+  function bind() {
+    Array.prototype.forEach.call(document.querySelectorAll('.student'), function (b) { b.onclick = function () { selectStudent(b.getAttribute('data-id')); }; });
+    var add = document.getElementById('add');
+    if (add) add.onclick = async function () {
+      var name = document.getElementById('nn').value.trim(), note = document.getElementById('no').value.trim();
+      if (!name) return flash('請先填名字', true);
+      add.disabled = true;
+      var r = await sb.rpc('coach_create_student', { p_name: name, p_note: note });
+      if (r.error) return flash('建立失敗：' + r.error.message, true);
+      await loadStudents(); await selectStudent(r.data.id); S.notice = { token: r.data.token, pin: r.data.pin }; S.msg = ''; render();
+    };
+    var st = current(); if (!st) return;
+    var cp = document.getElementById('copy');
+    if (cp) cp.onclick = function () { navigator.clipboard.writeText(shareText(st.name, S.notice)).then(function () { cp.textContent = '已複製'; }); };
+    document.getElementById('saveInfo').onclick = async function () {
+      var r = await sb.from('students').update({ name: document.getElementById('en').value.trim() || st.name, note: document.getElementById('eno').value.trim() }).eq('id', st.id);
+      if (r.error) return flash('儲存失敗：' + r.error.message, true);
+      await loadStudents(); flash('已儲存');
+    };
+    document.getElementById('reset').onclick = async function () {
+      if (!confirm('重新產生後，' + st.name + ' 舊的連結和密碼會立刻失效。確定嗎？')) return;
+      var r = await sb.rpc('coach_reset_link', { p_student: st.id });
+      if (r.error) return flash('失敗：' + r.error.message, true);
+      S.notice = { token: r.data.token, pin: r.data.pin }; S.msg = ''; render();
+    };
+    document.getElementById('delStu').onclick = async function () {
+      var t = prompt('刪除後這位學員的檔案、菜單、所有評估都會消失，無法復原。\n請輸入學員名字「' + st.name + '」確認：');
+      if (t !== st.name) return;
+      var r = await sb.from('students').delete().eq('id', st.id);
+      if (r.error) return flash('刪除失敗：' + r.error.message, true);
+      S.sel = null; await loadStudents(); flash('已刪除');
+    };
+    document.getElementById('addItem').onclick = function () { S.plan.items = readItems().concat([{ video: null, name: '', dose: '', note: '' }]); render(); };
+    Array.prototype.forEach.call(document.querySelectorAll('.plan-item [data-act]'), function (b) {
+      b.onclick = function () {
+        var i = +b.closest('.plan-item').getAttribute('data-i'), its = readItems();
+        if (b.getAttribute('data-act') === 'del') its.splice(i, 1);
+        else if (i > 0) { var t = its[i - 1]; its[i - 1] = its[i]; its[i] = t; }
+        S.plan.items = its; render();
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.plan-item select'), function (sel) {
+      sel.onchange = function () { var nm = sel.closest('.plan-item').querySelector('[data-f="name"]'); if (sel.value) nm.value = LIBNAME[sel.value]; };
+    });
+    document.getElementById('savePlan').onclick = async function () {
+      var row = { student_id: st.id, items: readItems().filter(function (x) { return x.name; }), note: document.getElementById('pn').value.trim(), updated_at: new Date().toISOString() };
+      var r = await sb.from('plans').upsert(row);
+      if (r.error) return flash('儲存失敗：' + r.error.message, true);
+      S.plan = row; flash('菜單已儲存，學員重新打開網站就看得到。');
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-del-assess]'), function (b) {
+      b.onclick = async function () {
+        if (!confirm('刪除這筆評估紀錄？')) return;
+        var r = await sb.from('assessments').delete().eq('id', b.getAttribute('data-del-assess'));
+        if (r.error) return flash('刪除失敗：' + r.error.message, true);
+        await selectStudent(st.id);
+      };
+    });
+  }
+
+  async function start(session) {
+    if (!session) return viewLogin();
+    who.innerHTML = esc(session.user.email) + '　<button class="small ghost" id="out">登出</button>';
+    document.getElementById('out').onclick = function () { sb.auth.signOut().then(function () { location.reload(); }); };
+    var c = await sb.rpc('is_coach');
+    if (c.error || !c.data) {
+      app.innerHTML = '<div class="card" style="max-width:520px;margin:40px auto"><h1 style="font-size:22px">沒有教練權限</h1><p class="muted">' + esc(session.user.email) + ' 不在教練名單裡。請用教練的信箱登入。</p></div>';
+      return;
+    }
+    await loadStudents(); render();
+  }
+  var started = false;
+  sb.auth.onAuthStateChange(function (ev, session) {
+    if (ev === 'SIGNED_OUT') return viewLogin();
+    if ((ev === 'SIGNED_IN' || ev === 'INITIAL_SESSION') && !started) { if (session) { started = true; start(session); } else if (ev === 'INITIAL_SESSION') viewLogin(); }
+  });
+})();
+</script>
+</body>
+</html>

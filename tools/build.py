@@ -36,6 +36,17 @@ for f in used:
     shutil.copy(os.path.join(blobs, f), os.path.join(out, 'assets', f))
 shutil.copy(os.path.join(here, 'dc-lite.js'), os.path.join(out, 'dc-lite.js'))
 shutil.copy(os.path.join(here, 'morphdom-umd.min.js'), os.path.join(out, 'morphdom-umd.min.js'))
+# 學員私人檔案（Supabase）：有 cloud-config.json 才加
+cloud_tags = ''
+cfgp = os.path.join(here, 'cloud-config.json')
+if os.path.exists(cfgp):
+    cfg = json.load(open(cfgp))
+    for f in ['supabase-2.120.0.js', 'cloud.js', 'coach.html']:
+        shutil.copy(os.path.join(here, f), os.path.join(out, f))
+    open(os.path.join(out, 'config.js'), 'w').write('window.CHANGFIT_CONFIG = ' + json.dumps(cfg) + ';\n')
+    cloud_tags = ('<script src="supabase-2.120.0.js"></script>\n'
+                  '<script src="config.js"></script>\n'
+                  '<script src="cloud.js"></script>')
 
 html = f"""<!doctype html>
 <html lang="zh-Hant">
@@ -48,6 +59,7 @@ html = f"""<!doctype html>
 <meta name="theme-color" content="#6B1E2A">
 {head_extra}
 {script_tags}
+{cloud_tags}
 <script src="morphdom-umd.min.js"></script>
 <script src="dc-lite.js"></script>
 </head>
