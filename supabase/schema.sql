@@ -1,13 +1,5 @@
--- =====================================================================
--- chang.fit 學員檔案資料庫設定（貼到 Supabase → SQL Editor → Run）
--- 可以重複執行，不會刪掉已經存在的資料。
--- 學員：用私人連結（隨機代碼）＋ 4 位數密碼，透過下面的函式讀寫「自己的」資料。
--- 教練：用 Email 登入，信箱列在 coach_emails 的人可以看、改全部學員。
--- =====================================================================
-
 create extension if not exists pgcrypto with schema extensions;
 
--- ---------- 表格 ----------
 create table if not exists public.coach_emails (
   email text primary key
 );
@@ -17,9 +9,9 @@ create table if not exists public.students (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   note text default '',
-  token_hash text unique not null,      -- 私人連結代碼的雜湊（不存原文）
-  pin_hash text not null,               -- 4 位數密碼的雜湊
-  consent_at timestamptz,               -- 學員同意個資說明的時間
+  token_hash text unique not null,
+  pin_hash text not null,
+  consent_at timestamptz,
   failed_attempts int not null default 0,
   locked_until timestamptz,
   created_at timestamptz not null default now()
@@ -27,7 +19,7 @@ create table if not exists public.students (
 
 create table if not exists public.plans (
   student_id uuid primary key references public.students(id) on delete cascade,
-  items jsonb not null default '[]'::jsonb,   -- [{video, name, dose, note}]
+  items jsonb not null default '[]'::jsonb,
   note text default '',
   updated_at timestamptz not null default now()
 );
@@ -40,7 +32,6 @@ create table if not exists public.assessments (
 );
 create index if not exists assessments_student_idx on public.assessments(student_id, created_at desc);
 
--- ---------- 權限：全部關起來，只開給教練 ----------
 alter table public.coach_emails enable row level security;
 alter table public.students enable row level security;
 alter table public.plans enable row level security;
@@ -60,7 +51,6 @@ create policy coach_all_assessments on public.assessments for all to authenticat
 drop policy if exists coach_read_self on public.coach_emails;
 create policy coach_read_self on public.coach_emails for select to authenticated using (public.is_coach());
 
--- ---------- 小工具 ----------
 create or replace function public._token_hash(p_token text) returns text
 language sql immutable set search_path = public, extensions as $$
   select encode(extensions.digest(coalesce(p_token, ''), 'sha256'), 'hex');
@@ -71,7 +61,6 @@ language sql volatile set search_path = public, extensions as $$
   select lpad(((get_byte(extensions.gen_random_bytes(2), 0) * 256 + get_byte(extensions.gen_random_bytes(2), 1)) % 10000)::text, 4, '0');
 $$;
 
--- 驗證學員：回傳 {id} 或 {error}；不用 raise，失敗次數才會真的存下來。密碼錯 10 次鎖 15 分鐘
 drop function if exists public._student_auth(text, text);
 drop function if exists public.student_open(text, text);
 drop function if exists public.student_consent(text, text);
@@ -96,7 +85,6 @@ begin
   return jsonb_build_object('id', s.id);
 end $$;
 
--- ---------- 學員用（不用登入，靠連結代碼＋密碼）；回傳 {error} 代表失敗 ----------
 create or replace function public.student_open(p_token text, p_pin text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare chk jsonb; sid uuid; out jsonb;
@@ -140,7 +128,6 @@ begin
   return jsonb_build_object('id', nid);
 end $$;
 
--- ---------- 教練用（要登入，信箱在 coach_emails）----------
 create or replace function public.coach_create_student(p_name text, p_note text default '') returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare tok text; pin text; nid uuid;
@@ -155,7 +142,6 @@ begin
   return jsonb_build_object('id', nid, 'token', tok, 'pin', pin);
 end $$;
 
--- 重新產生連結與密碼（舊連結立刻失效）
 create or replace function public.coach_reset_link(p_student uuid) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare tok text; pin text;
@@ -169,13 +155,10 @@ begin
   return jsonb_build_object('token', tok, 'pin', pin);
 end $$;
 
--- =====================================================================
--- 簽到與堂數（2026-12-03 新增）
--- =====================================================================
 create table if not exists public.class_sessions (
   id uuid primary key default gen_random_uuid(),
   title text not null default '今日課程',
-  code text not null,                      -- 4 位數簽到碼
+  code text not null,
   starts_at timestamptz not null default now(),
   expires_at timestamptz not null,
   closed boolean not null default false
@@ -186,18 +169,17 @@ create table if not exists public.attendance (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references public.students(id) on delete cascade,
   session_id uuid references public.class_sessions(id) on delete set null,
-  method text not null default 'code',     -- code = 學員輸入簽到碼；coach = 教練幫忙簽
+  method text not null default 'code',
   created_at timestamptz not null default now()
 );
 create unique index if not exists attendance_once_idx on public.attendance(student_id, session_id) where session_id is not null;
 create index if not exists attendance_student_idx on public.attendance(student_id, created_at desc);
 
--- 堂數帳本：買課 +N、簽到 -1（刪除簽到時對應的 -1 會一起刪掉）
 create table if not exists public.session_ledger (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references public.students(id) on delete cascade,
   delta int not null,
-  kind text not null default 'buy',        -- buy 買課、checkin 簽到、adjust 調整
+  kind text not null default 'buy',
   note text default '',
   attendance_id uuid references public.attendance(id) on delete cascade,
   created_at timestamptz not null default now()
@@ -222,7 +204,6 @@ language sql stable security definer set search_path = public as $$
   select coalesce(sum(delta), 0)::int from public.session_ledger where student_id = p_student;
 $$;
 
--- 學員打開檔案：加上剩餘堂數與出席紀錄
 create or replace function public.student_open(p_token text, p_pin text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare chk jsonb; sid uuid; out jsonb;
@@ -247,7 +228,6 @@ begin
   return out;
 end $$;
 
--- 學員簽到：輸入現場的 4 位數簽到碼。簽到碼錯 8 次（1 小時內）暫停
 create or replace function public.student_checkin(p_token text, p_pin text, p_code text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare chk jsonb; sid uuid; ses public.class_sessions; s public.students; aid uuid;
@@ -281,7 +261,6 @@ begin
                             'has_credits', exists (select 1 from public.session_ledger where student_id = sid));
 end $$;
 
--- 教練開始上課：產生 4 位數簽到碼（同一時間開著的場次不重複）
 create or replace function public.coach_start_session(p_title text default '今日課程', p_hours numeric default 3) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare c text; r public.class_sessions; tries int := 0;
@@ -297,7 +276,6 @@ begin
   return to_jsonb(r);
 end $$;
 
--- 教練幫學員簽到（學員忘了帶手機時）
 create or replace function public.coach_checkin(p_student uuid, p_session uuid default null) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare aid uuid; t text;
@@ -314,7 +292,6 @@ begin
   return jsonb_build_object('ok', true, 'remaining', public._remaining(p_student));
 end $$;
 
--- ---------- 函式權限 ----------
 revoke all on function public._student_check(text, text) from public, anon, authenticated;
 revoke all on function public._new_pin() from public, anon, authenticated;
 grant execute on function public.student_open(text, text) to anon, authenticated;
