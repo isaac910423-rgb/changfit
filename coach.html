@@ -74,6 +74,15 @@
   var cfg = window.CHANGFIT_CONFIG;
   var sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
   var app = document.getElementById('app'), who = document.getElementById('who');
+  function showFatal(msg) {
+    var box = document.getElementById('fatal');
+    if (!box) { box = document.createElement('div'); box.id = 'fatal'; box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:20;background:#8A1C1C;color:#fff;padding:14px 16px;font-size:14px;line-height:1.6;white-space:pre-wrap';
+      document.body.appendChild(box); }
+    box.textContent = '出錯了，請截圖給 Claude：\n' + msg;
+  }
+  window.addEventListener('error', function (e) { showFatal(e.message || String(e)); });
+  window.addEventListener('unhandledrejection', function (e) { var r = e.reason; showFatal((r && (r.message || r.details)) || String(r)); });
   var S = { students: [], sel: null, plan: null, assess: [], notice: null, msg: '', busy: false, sessions: [], sesAtt: {}, att: [], ledger: [], full: null };
   var siteBase = location.href.split('#')[0].split('?')[0].replace(/coach\.html$/, '');
 
@@ -253,7 +262,7 @@
   function bind() {
     var ss = document.getElementById('startSes');
     if (ss) ss.onclick = async function () {
-      ss.disabled = true;
+      ss.disabled = true; ss.textContent = '處理中…';
       var r = await sb.rpc('coach_start_session', { p_title: document.getElementById('ct').value.trim(), p_hours: +document.getElementById('ch').value });
       if (r.error) return flash('開始上課失敗：' + r.error.message, true);
       await loadSessions(); S.msg = ''; render();
@@ -277,7 +286,7 @@
     if (add) add.onclick = async function () {
       var name = document.getElementById('nn').value.trim(), note = document.getElementById('no').value.trim();
       if (!name) return flash('請先填名字', true);
-      add.disabled = true;
+      add.disabled = true; add.textContent = '處理中…';
       var r = await sb.rpc('coach_create_student', { p_name: name, p_note: note });
       if (r.error) return flash('建立失敗：' + r.error.message, true);
       await loadStudents(); await selectStudent(r.data.id); S.notice = { token: r.data.token, pin: r.data.pin }; S.msg = ''; render();
@@ -359,6 +368,20 @@
     var c = await sb.rpc('is_coach');
     if (c.error || !c.data) {
       app.innerHTML = '<div class="card" style="max-width:520px;margin:40px auto"><h1 style="font-size:22px">沒有教練權限</h1><p class="muted">' + esc(session.user.email) + ' 不在教練名單裡。請用教練的信箱登入。</p></div>';
+      return;
+    }
+    var missing = [];
+    var checks = [['students', 'students'], ['plans', 'plans'], ['assessments', 'assessments'], ['class_sessions', 'class_sessions'], ['attendance', 'attendance'], ['session_ledger', 'session_ledger']];
+    for (var i = 0; i < checks.length; i++) {
+      var q = await sb.from(checks[i][0]).select('*', { head: true, count: 'exact' }).limit(1);
+      if (q.error) missing.push(checks[i][1] + '（' + q.error.message + '）');
+    }
+    if (missing.length) {
+      app.innerHTML = '<div class="card" style="max-width:620px;margin:30px auto;display:flex;flex-direction:column;gap:10px"><h1 style="font-size:22px">資料庫設定還沒完成</h1>' +
+        '<p style="margin:0">Supabase 裡少了下面這些表格，所以按鈕不會有反應。請到 SQL Editor 把整份資料庫設定重新貼上並按 Run（重複執行沒關係）。</p>' +
+        '<code style="font-family:JetBrains Mono,monospace;font-size:13px;white-space:pre-wrap;background:#fff;padding:10px">' + esc(missing.join('\n')) + '</code>' +
+        '<a class="btn" href="https://supabase.com/dashboard/project/kothrlfkttimqzbtamnc/sql/new" target="_blank" rel="noopener">打開 SQL Editor</a>' +
+        '<a class="btn ghost" href="https://raw.githubusercontent.com/isaac910423-rgb/changfit/main/supabase/schema.sql" target="_blank" rel="noopener">打開資料庫設定全文（全選複製）</a></div>';
       return;
     }
     await loadStudents(); render();
