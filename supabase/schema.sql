@@ -308,3 +308,7 @@ revoke execute on function public.coach_start_session(text, numeric) from public
 revoke execute on function public.coach_checkin(uuid, uuid) from public, anon;
 grant execute on function public.coach_start_session(text, numeric) to authenticated;
 grant execute on function public.coach_checkin(uuid, uuid) to authenticated;
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.students, public.plans, public.assessments, public.class_sessions, public.attendance, public.session_ledger to authenticated;
+grant select on table public.coach_emails to authenticated;

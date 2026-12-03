@@ -331,3 +331,8 @@ revoke execute on function public.coach_start_session(text, numeric) from public
 revoke execute on function public.coach_checkin(uuid, uuid) from public, anon;
 grant execute on function public.coach_start_session(text, numeric) to authenticated;
 grant execute on function public.coach_checkin(uuid, uuid) to authenticated;
+
+-- ---------- 表格權限（新版 Supabase 專案不會自動開放，必須明確授權；實際讀寫仍受上面的 RLS 規則限制）----------
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.students, public.plans, public.assessments, public.class_sessions, public.attendance, public.session_ledger to authenticated;
+grant select on table public.coach_emails to authenticated;
