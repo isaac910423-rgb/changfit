@@ -57,7 +57,7 @@
 </head>
 <body>
 <header>
-  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/03-C</small></span>
+  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/03-D</small></span>
   <span id="who" class="muted"></span>
 </header>
 <main id="app"><p class="muted">載入中…</p></main>
@@ -380,8 +380,8 @@
     var missing = [];
     var checks = [['students', 'students'], ['plans', 'plans'], ['assessments', 'assessments'], ['class_sessions', 'class_sessions'], ['attendance', 'attendance'], ['session_ledger', 'session_ledger']];
     for (var i = 0; i < checks.length; i++) {
-      var q = await sb.from(checks[i][0]).select('*', { head: true, count: 'exact' }).limit(1);
-      if (q.error) missing.push(checks[i][1] + '（' + q.error.message + '）');
+      var q = await sb.from(checks[i][0]).select('*').limit(1);
+      if (q.error) missing.push(checks[i][1] + '（' + [q.error.code, q.error.message].filter(Boolean).join(' ') + '）');
     }
     if (missing.length) {
       app.innerHTML = '<div class="card" style="max-width:620px;margin:30px auto;display:flex;flex-direction:column;gap:10px"><h1 style="font-size:22px">資料庫設定還沒完成</h1>' +
