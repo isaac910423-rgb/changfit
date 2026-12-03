@@ -57,7 +57,7 @@
 </head>
 <body>
 <header>
-  <span class="brand">CHANG.FIT 教練管理</span>
+  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/03-C</small></span>
   <span id="who" class="muted"></span>
 </header>
 <main id="app"><p class="muted">載入中…</p></main>
@@ -86,6 +86,9 @@
   var S = { students: [], sel: null, plan: null, assess: [], notice: null, msg: '', busy: false, sessions: [], sesAtt: {}, att: [], ledger: [], full: null };
   var siteBase = location.href.split('#')[0].split('?')[0].replace(/coach\.html$/, '');
 
+  function withTimeout(p, label) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error(label + '：資料庫 15 秒沒有回應')); }, 15000); })]);
+  }
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(iso) { if (!iso) return ''; var d = new Date(iso); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
   function linkOf(tok) { return siteBase + '#k=' + tok; }
@@ -263,8 +266,10 @@
     var ss = document.getElementById('startSes');
     if (ss) ss.onclick = async function () {
       ss.disabled = true; ss.textContent = '處理中…';
-      var r = await sb.rpc('coach_start_session', { p_title: document.getElementById('ct').value.trim(), p_hours: +document.getElementById('ch').value });
-      if (r.error) return flash('開始上課失敗：' + r.error.message, true);
+      var r;
+      try { r = await withTimeout(sb.rpc('coach_start_session', { p_title: document.getElementById('ct').value.trim(), p_hours: +document.getElementById('ch').value }), '開始上課'); }
+      catch (e) { return showFatal(e.message); }
+      if (r.error) return showFatal('開始上課失敗：' + r.error.message + (r.error.hint ? '\n' + r.error.hint : ''));
       await loadSessions(); S.msg = ''; render();
     };
     var rs = document.getElementById('refreshSes'); if (rs) rs.onclick = async function () { await loadStudents(); render(); };
@@ -287,8 +292,10 @@
       var name = document.getElementById('nn').value.trim(), note = document.getElementById('no').value.trim();
       if (!name) return flash('請先填名字', true);
       add.disabled = true; add.textContent = '處理中…';
-      var r = await sb.rpc('coach_create_student', { p_name: name, p_note: note });
-      if (r.error) return flash('建立失敗：' + r.error.message, true);
+      var r;
+      try { r = await withTimeout(sb.rpc('coach_create_student', { p_name: name, p_note: note }), '建立學員'); }
+      catch (e) { return showFatal(e.message); }
+      if (r.error) return showFatal('建立失敗：' + r.error.message + (r.error.hint ? '\n' + r.error.hint : ''));
       await loadStudents(); await selectStudent(r.data.id); S.notice = { token: r.data.token, pin: r.data.pin }; S.msg = ''; render();
     };
     var st = current(); if (!st) return;
