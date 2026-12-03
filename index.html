@@ -85,8 +85,33 @@ body{margin:0;background:#F3EDE3}
   <sc-if value="{{profReady}}" hint-placeholder-val="{{ false }}">
     <div style="max-width: 1100px; margin: 0 auto; padding: 14px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px">
       <span style="font-size: 13px; letter-spacing: 0.06em; padding: 5px 12px; background: {{wine}}; color: #F3EDE3">{{profName}} 的私人檔案</span>
+      <sc-if value="{{profCredits}}" hint-placeholder-val="{{ false }}">
+        <span style="font-size: 13px; padding: 4px 10px; border: 1px solid {{wine}}; color: {{wine}}">剩 {{profRemaining}} 堂</span>
+      </sc-if>
+      <button onClick="{{toggleCheckin}}" style="min-height: 36px; padding: 0 14px; border: 1px solid {{wine}}; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; cursor: pointer">上課簽到</button>
       <button onClick="{{goRecord}}" style="min-height: 36px; padding: 0 12px; border: 0; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer">看我的訓練與紀錄</button>
     </div>
+  </sc-if>
+  <sc-if value="{{showCheckin}}" hint-placeholder-val="{{ false }}">
+    <section style="max-width: 560px; margin: 0 auto; padding: 16px 24px 0">
+      <div style="padding: 22px; background: #FBF8F2; border: 1px solid {{wine}}; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 22px; font-weight: 700">上課簽到</h2>
+        <sc-if value="{{checkinCanType}}" hint-placeholder-val="{{ true }}">
+          <p style="margin: 0; color: #6E5A55; font-size: 14px; line-height: 1.7">掃教練畫面上的 QR code 會自動簽到；也可以輸入教練給的 4 位數簽到碼。</p>
+          <label for="ck-in" style="font-size: 14px">簽到碼</label>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px">
+            <input id="ck-in" type="text" inputmode="numeric" autocomplete="off" maxlength="4" value="{{checkinCode}}" onInput="{{checkinInput}}" style="font: inherit; font-family: 'JetBrains Mono', monospace; font-size: 26px; letter-spacing: 0.4em; text-align: center; padding: 8px; border: 1px solid rgba(42,26,28,0.3); background: #FFFFFF; color: #2A1A1C; width: 180px">
+            <button onClick="{{checkinSubmit}}" style="display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 2px; background: {{wine}}; color: #F3EDE3; font: inherit; font-weight: 500; letter-spacing: 0.12em; cursor: pointer">簽到</button>
+          </div>
+        </sc-if>
+        <sc-if value="{{checkinBusy}}" hint-placeholder-val="{{ false }}">
+          <span role="status" style="color: {{wine}}">簽到中…</span>
+        </sc-if>
+        <sc-if value="{{hasCheckinMsg}}" hint-placeholder-val="{{ false }}">
+          <p role="status" style="margin: 0; font-size: 16px; font-weight: 500; line-height: 1.7; color: {{checkinMsgColor}}">{{checkinMsg}}</p>
+        </sc-if>
+      </div>
+    </section>
   </sc-if>
   <!-- ======================= 首頁 ======================= -->
   <sc-if value="{{isHome}}" hint-placeholder-val="{{ true }}">
@@ -940,6 +965,35 @@ body{margin:0;background:#F3EDE3}
           </sc-for>
         </div>
         <div style="display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; padding-bottom: 10px; border-bottom: 1px solid {{wine}}; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 24px; font-weight: 700">上課紀錄</h2>
+          <div style="display: flex; flex-wrap: wrap; gap: 12px">
+            <sc-if value="{{profCredits}}" hint-placeholder-val="{{ true }}">
+              <div style="flex: 1 1 140px; padding: 16px 18px; background: #FBF8F2; border: 1px solid rgba(42,26,28,0.12); display: flex; flex-direction: column">
+                <span style="font-size: 13px; color: #6E5A55">剩餘堂數</span>
+                <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 600; line-height: 1.1; color: {{wine}}">{{profRemaining}}</span>
+                <sc-if value="{{profRemainLow}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 13px; color: #8A1C1C">快用完了，記得跟教練續課</span>
+                </sc-if>
+              </div>
+            </sc-if>
+            <div style="flex: 1 1 140px; padding: 16px 18px; background: #FBF8F2; border: 1px solid rgba(42,26,28,0.12); display: flex; flex-direction: column">
+              <span style="font-size: 13px; color: #6E5A55">累計上課</span>
+              <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 600; line-height: 1.1; color: #2A1A1C">{{attendCount}}</span>
+            </div>
+          </div>
+          <sc-if value="{{noAttend}}" hint-placeholder-val="{{ false }}">
+            <p style="margin: 0; color: #6E5A55">還沒有上課紀錄。上課時按「上課簽到」或掃教練的 QR code。</p>
+          </sc-if>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{attendList}}" as="a" hint-placeholder-count="3">
+              <div style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(42,26,28,0.10)">
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">{{a.date}}</span>
+                <span style="font-size: 15px">{{a.title}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 14px">
           <h2 style="margin: 0; padding-bottom: 10px; border-bottom: 1px solid {{wine}}; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 24px; font-weight: 700">評估紀錄</h2>
           <div style="border: 1px solid rgba(42,26,28,0.12); background: #FBF8F2; padding: 8px 16px 16px; overflow-x: auto">
             <div style="min-width: 420px; display: grid; grid-template-columns: 1.4fr repeat(5, minmax(0, 1fr)); font-size: 15px">
@@ -1073,7 +1127,19 @@ body{margin:0;background:#F3EDE3}
 class Component extends DCLogic {
   // 學員私人檔案：只有公開網站載入 ChangfitCloud；設計畫布裡沒有，這些功能會自動隱藏
   componentDidMount() {
-    var c = window.ChangfitCloud;
+    var c = window.ChangfitCloud, me = this;
+    if (c && c.onCode) {
+      c.onCode(function () {
+        var pr = me.state.prof || {};
+        if (pr.status === 'ready') { me.pendingCheckin(); }
+        else if (!c.token) { me.setState({ showCheckin: true, checkinMsg: '這支手機還沒打開過你的私人檔案。請先用教練傳給你的私人連結打開一次，之後掃碼就能簽到。', checkinErr: true }); }
+        else { me.setState({ showCheckin: true, checkinMsg: '請先輸入密碼打開你的檔案，打開後會自動簽到。', checkinErr: false }); }
+      });
+    }
+    if (c && !c.token && c.pendingCode) {
+      this.setState({ showCheckin: true, checkinMsg: '這支手機還沒打開過你的私人檔案。請先用教練傳給你的私人連結打開一次，之後掃碼就能簽到。', checkinErr: true });
+      return;
+    }
     if (!c || !c.token) { return; }
     var pin = c.savedPin();
     if (pin) { this.openProfile(pin); } else { this.setState({ prof: { status: 'pin' } }); }
@@ -1086,7 +1152,31 @@ class Component extends DCLogic {
         self.setState({ prof: { status: d.error === 'invalid_link' ? 'invalid' : 'pin', err: d.message } });
         return;
       }
-      self.setState({ prof: { status: d.consented ? 'ready' : 'consent', pin: pin, name: d.name, plan: d.plan || {}, assessments: d.assessments || [] }, pinVal: '' });
+      self.setState({ prof: { status: d.consented ? 'ready' : 'consent', pin: pin, name: d.name, plan: d.plan || {}, assessments: d.assessments || [],
+        remaining: d.remaining || 0, hasCredits: !!d.has_credits, attendance: d.attendance || [], attendCount: d.attend_count || 0 }, pinVal: '' });
+      if (d.consented) { self.pendingCheckin(); }
+    });
+  }
+  // 掃上課 QR code 進來：檔案打開後自動簽到
+  pendingCheckin() {
+    var c = window.ChangfitCloud;
+    if (c && c.pendingCode) { this.doCheckin(c.takeCode()); }
+  }
+  doCheckin(code) {
+    var self = this, c = window.ChangfitCloud, prof = self.state.prof || {};
+    if (!c || prof.status !== 'ready') { return; }
+    self.setState({ showCheckin: true, checkinBusy: true, checkinMsg: '', checkinErr: false });
+    c.checkin(prof.pin, code).then(function (r) {
+      if (r.error) { self.setState({ checkinBusy: false, checkinMsg: r.message, checkinErr: true }); return; }
+      var p = Object.assign({}, self.state.prof);
+      if (!r.already) {
+        p.attendance = [{ at: new Date().toISOString(), title: r.title }].concat(p.attendance || []);
+        p.attendCount = (p.attendCount || 0) + 1;
+      }
+      p.remaining = r.remaining; if (r.has_credits !== undefined) { p.hasCredits = !!r.has_credits; }
+      var msg = (r.already ? '你已經簽過「' + r.title + '」了。' : '簽到成功：' + r.title + '。') +
+        (p.hasCredits ? '剩餘 ' + r.remaining + ' 堂。' + (r.remaining <= 0 ? '堂數已經用完，請跟教練續課。' : r.remaining <= 2 ? '快用完了，記得跟教練續課。' : '') : '');
+      self.setState({ checkinBusy: false, checkinMsg: msg, checkinErr: false, checkinCode: '', prof: p });
     });
   }
   renderVals() {
@@ -1562,8 +1652,20 @@ class Component extends DCLogic {
         c.consent(prof.pin).then(function (r) {
           if (r.error) { self.setState({ prof: Object.assign({}, prof, { status: 'consent', err: r.message }) }); return; }
           self.setState({ prof: Object.assign({}, prof, { status: 'ready', err: '' }) });
+          self.pendingCheckin();
         });
       },
+      showCheckin: !!st.showCheckin, toggleCheckin: function () { self.setState({ showCheckin: !st.showCheckin, checkinMsg: '' }); },
+      checkinCode: st.checkinCode || '',
+      checkinInput: function (e) { self.setState({ checkinCode: String(e.target.value || '').replace(/[^0-9]/g, '').slice(0, 4) }); },
+      checkinSubmit: function () { var cd = (self.state && self.state.checkinCode) || ''; if (cd.length === 4) { self.doCheckin(cd); } },
+      checkinBusy: !!st.checkinBusy, checkinMsg: st.checkinMsg || '', hasCheckinMsg: !!st.checkinMsg,
+      checkinMsgColor: st.checkinErr ? '#8A1C1C' : wine,
+      checkinCanType: profReady,
+      profCredits: !!prof.hasCredits, profRemaining: String(prof.remaining || 0), profRemainLow: !!prof.hasCredits && (prof.remaining || 0) <= 2,
+      attendCount: String(prof.attendCount || 0),
+      attendList: (prof.attendance || []).map(function (a) { return { date: fmtDate(a.at), title: a.title || '上課' }; }),
+      hasAttend: (prof.attendance || []).length > 0, noAttend: (prof.attendance || []).length === 0,
       forgetDevice: function () { if (cloud) { cloud.forget(); } self.setState({ prof: { status: 'none' }, saving: null }); },
       planItems: planItems, hasPlan: planItems.length > 0, noPlan: planItems.length === 0,
       planNote: (prof.plan && prof.plan.note) || '', hasPlanNote: !!(prof.plan && prof.plan.note),

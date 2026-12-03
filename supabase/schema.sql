@@ -169,6 +169,151 @@ begin
   return jsonb_build_object('token', tok, 'pin', pin);
 end $$;
 
+-- =====================================================================
+-- 簽到與堂數（2026-12-03 新增）
+-- =====================================================================
+create table if not exists public.class_sessions (
+  id uuid primary key default gen_random_uuid(),
+  title text not null default '今日課程',
+  code text not null,                      -- 4 位數簽到碼
+  starts_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  closed boolean not null default false
+);
+create index if not exists class_sessions_code_idx on public.class_sessions(code) where not closed;
+
+create table if not exists public.attendance (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  session_id uuid references public.class_sessions(id) on delete set null,
+  method text not null default 'code',     -- code = 學員輸入簽到碼；coach = 教練幫忙簽
+  created_at timestamptz not null default now()
+);
+create unique index if not exists attendance_once_idx on public.attendance(student_id, session_id) where session_id is not null;
+create index if not exists attendance_student_idx on public.attendance(student_id, created_at desc);
+
+-- 堂數帳本：買課 +N、簽到 -1（刪除簽到時對應的 -1 會一起刪掉）
+create table if not exists public.session_ledger (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.students(id) on delete cascade,
+  delta int not null,
+  kind text not null default 'buy',        -- buy 買課、checkin 簽到、adjust 調整
+  note text default '',
+  attendance_id uuid references public.attendance(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+create index if not exists ledger_student_idx on public.session_ledger(student_id);
+
+alter table public.students add column if not exists code_fails int not null default 0;
+alter table public.students add column if not exists code_fail_at timestamptz;
+
+alter table public.class_sessions enable row level security;
+alter table public.attendance enable row level security;
+alter table public.session_ledger enable row level security;
+drop policy if exists coach_all_sessions on public.class_sessions;
+create policy coach_all_sessions on public.class_sessions for all to authenticated using (public.is_coach()) with check (public.is_coach());
+drop policy if exists coach_all_attendance on public.attendance;
+create policy coach_all_attendance on public.attendance for all to authenticated using (public.is_coach()) with check (public.is_coach());
+drop policy if exists coach_all_ledger on public.session_ledger;
+create policy coach_all_ledger on public.session_ledger for all to authenticated using (public.is_coach()) with check (public.is_coach());
+
+create or replace function public._remaining(p_student uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(delta), 0)::int from public.session_ledger where student_id = p_student;
+$$;
+
+-- 學員打開檔案：加上剩餘堂數與出席紀錄
+create or replace function public.student_open(p_token text, p_pin text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare chk jsonb; sid uuid; out jsonb;
+begin
+  chk := public._student_check(p_token, p_pin);
+  if chk ? 'error' then return chk; end if;
+  sid := (chk->>'id')::uuid;
+  select jsonb_build_object(
+    'name', s.name,
+    'consented', s.consent_at is not null,
+    'plan', (select jsonb_build_object('items', p.items, 'note', p.note, 'updated_at', p.updated_at) from public.plans p where p.student_id = s.id),
+    'assessments', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'created_at', a.created_at, 'data', a.data) order by a.created_at desc)
+                             from (select * from public.assessments where student_id = s.id order by created_at desc limit 20) a), '[]'::jsonb),
+    'remaining', public._remaining(s.id),
+    'has_credits', exists (select 1 from public.session_ledger where student_id = s.id),
+    'attendance', coalesce((select jsonb_agg(jsonb_build_object('at', x.created_at, 'title', x.title) order by x.created_at desc)
+                            from (select a.created_at, coalesce(c.title, '上課') as title from public.attendance a
+                                  left join public.class_sessions c on c.id = a.session_id
+                                  where a.student_id = s.id order by a.created_at desc limit 30) x), '[]'::jsonb),
+    'attend_count', (select count(*) from public.attendance where student_id = s.id)
+  ) into out from public.students s where s.id = sid;
+  return out;
+end $$;
+
+-- 學員簽到：輸入現場的 4 位數簽到碼。簽到碼錯 8 次（1 小時內）暫停
+create or replace function public.student_checkin(p_token text, p_pin text, p_code text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare chk jsonb; sid uuid; ses public.class_sessions; s public.students; aid uuid;
+begin
+  chk := public._student_check(p_token, p_pin);
+  if chk ? 'error' then return chk; end if;
+  sid := (chk->>'id')::uuid;
+  select * into s from public.students where id = sid;
+  if s.consent_at is null then return jsonb_build_object('error', 'no_consent'); end if;
+  if s.code_fail_at is not null and s.code_fail_at > now() - interval '1 hour' and s.code_fails >= 8 then
+    return jsonb_build_object('error', 'too_many_codes');
+  end if;
+  select * into ses from public.class_sessions
+    where code = trim(coalesce(p_code, '')) and not closed and expires_at > now() order by starts_at desc limit 1;
+  if ses.id is null then
+    update public.students set
+      code_fails = case when code_fail_at is null or code_fail_at < now() - interval '1 hour' then 1 else code_fails + 1 end,
+      code_fail_at = case when code_fail_at is null or code_fail_at < now() - interval '1 hour' then now() else code_fail_at end
+      where id = sid;
+    return jsonb_build_object('error', 'bad_code');
+  end if;
+  update public.students set code_fails = 0, code_fail_at = null where id = sid;
+  if exists (select 1 from public.attendance where student_id = sid and session_id = ses.id) then
+    return jsonb_build_object('ok', true, 'already', true, 'title', ses.title, 'remaining', public._remaining(sid));
+  end if;
+  insert into public.attendance (student_id, session_id, method) values (sid, ses.id, 'code') returning id into aid;
+  if exists (select 1 from public.session_ledger where student_id = sid) then
+    insert into public.session_ledger (student_id, delta, kind, attendance_id, note) values (sid, -1, 'checkin', aid, ses.title);
+  end if;
+  return jsonb_build_object('ok', true, 'title', ses.title, 'remaining', public._remaining(sid),
+                            'has_credits', exists (select 1 from public.session_ledger where student_id = sid));
+end $$;
+
+-- 教練開始上課：產生 4 位數簽到碼（同一時間開著的場次不重複）
+create or replace function public.coach_start_session(p_title text default '今日課程', p_hours numeric default 3) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare c text; r public.class_sessions; tries int := 0;
+begin
+  if not public.is_coach() then raise exception 'not_coach'; end if;
+  loop
+    c := public._new_pin(); tries := tries + 1;
+    exit when not exists (select 1 from public.class_sessions where code = c and not closed and expires_at > now()) or tries > 20;
+  end loop;
+  insert into public.class_sessions (title, code, expires_at)
+    values (coalesce(nullif(trim(p_title), ''), '今日課程'), c, now() + make_interval(mins => greatest(10, least(720, round(p_hours * 60)::int))))
+    returning * into r;
+  return to_jsonb(r);
+end $$;
+
+-- 教練幫學員簽到（學員忘了帶手機時）
+create or replace function public.coach_checkin(p_student uuid, p_session uuid default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare aid uuid; t text;
+begin
+  if not public.is_coach() then raise exception 'not_coach'; end if;
+  if p_session is not null and exists (select 1 from public.attendance where student_id = p_student and session_id = p_session) then
+    return jsonb_build_object('ok', true, 'already', true, 'remaining', public._remaining(p_student));
+  end if;
+  insert into public.attendance (student_id, session_id, method) values (p_student, p_session, 'coach') returning id into aid;
+  select title into t from public.class_sessions where id = p_session;
+  if exists (select 1 from public.session_ledger where student_id = p_student) then
+    insert into public.session_ledger (student_id, delta, kind, attendance_id, note) values (p_student, -1, 'checkin', aid, coalesce(t, '教練簽到'));
+  end if;
+  return jsonb_build_object('ok', true, 'remaining', public._remaining(p_student));
+end $$;
+
 -- ---------- 函式權限 ----------
 revoke all on function public._student_check(text, text) from public, anon, authenticated;
 revoke all on function public._new_pin() from public, anon, authenticated;
@@ -180,3 +325,9 @@ grant execute on function public.coach_reset_link(uuid) to authenticated;
 grant execute on function public.is_coach() to authenticated;
 revoke execute on function public.coach_create_student(text, text) from public, anon;
 revoke execute on function public.coach_reset_link(uuid) from public, anon;
+grant execute on function public.student_checkin(text, text, text) to anon, authenticated;
+revoke all on function public._remaining(uuid) from public, anon, authenticated;
+revoke execute on function public.coach_start_session(text, numeric) from public, anon;
+revoke execute on function public.coach_checkin(uuid, uuid) from public, anon;
+grant execute on function public.coach_start_session(text, numeric) to authenticated;
+grant execute on function public.coach_checkin(uuid, uuid) to authenticated;

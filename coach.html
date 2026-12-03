@@ -44,6 +44,14 @@
   .notice .pin { font-family: 'JetBrains Mono', monospace; font-size: 26px; letter-spacing: 0.3em; }
   .notice button, .notice .btn { background: var(--ivory); color: var(--wine); }
   .err { color: #8A1C1C; }
+  .class-box { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+  .qr { background: #fff; padding: 10px; line-height: 0; }
+  .qr svg { width: 220px; height: 220px; }
+  .code { font-family: 'JetBrains Mono', monospace; font-size: 54px; letter-spacing: 0.25em; color: var(--wine); line-height: 1.1; }
+  .big { font-family: 'LXGW WenKai TC', serif; font-size: 38px; color: var(--wine); line-height: 1.1; }
+  .full { position: fixed; inset: 0; background: var(--ivory); z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; text-align: center; }
+  .full .qr svg { width: min(70vw, 60vh); height: min(70vw, 60vh); }
+  .full .code { font-size: min(14vw, 96px); }
   details summary { cursor: pointer; color: var(--wine); }
 </style>
 </head>
@@ -55,6 +63,7 @@
 <main id="app"><p class="muted">載入中…</p></main>
 <script src="supabase-2.120.0.js"></script>
 <script src="config.js"></script>
+<script src="qrcode-1.4.4.js"></script>
 <script>
 (function () {
   'use strict';
@@ -65,7 +74,7 @@
   var cfg = window.CHANGFIT_CONFIG;
   var sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
   var app = document.getElementById('app'), who = document.getElementById('who');
-  var S = { students: [], sel: null, plan: null, assess: [], notice: null, msg: '', busy: false };
+  var S = { students: [], sel: null, plan: null, assess: [], notice: null, msg: '', busy: false, sessions: [], sesAtt: {}, att: [], ledger: [], full: null };
   var siteBase = location.href.split('#')[0].split('?')[0].replace(/coach\.html$/, '');
 
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -98,13 +107,36 @@
     var a = await sb.from('assessments').select('student_id,created_at').order('created_at', { ascending: false });
     var last = {}; (a.data || []).forEach(function (x) { if (!last[x.student_id]) last[x.student_id] = x.created_at; });
     S.students.forEach(function (s) { s.last = last[s.id] || null; });
+    var l = await sb.from('session_ledger').select('student_id,delta');
+    var rem = {}, has = {}; (l.data || []).forEach(function (x) { rem[x.student_id] = (rem[x.student_id] || 0) + x.delta; has[x.student_id] = true; });
+    S.students.forEach(function (s) { s.remaining = rem[s.id] || 0; s.hasCredits = !!has[s.id]; });
+    await loadSessions();
   }
+  async function loadSessions() {
+    var r = await sb.from('class_sessions').select('*').eq('closed', false).gt('expires_at', new Date().toISOString()).order('starts_at', { ascending: false });
+    S.sessions = r.data || [];
+    S.sesAtt = {};
+    if (S.sessions.length) {
+      var a = await sb.from('attendance').select('id,student_id,session_id,method,created_at').in('session_id', S.sessions.map(function (x) { return x.id; })).order('created_at');
+      (a.data || []).forEach(function (x) { (S.sesAtt[x.session_id] = S.sesAtt[x.session_id] || []).push(x); });
+    }
+  }
+  function nameOf(id) { var s = S.students.filter(function (x) { return x.id === id; })[0]; return s ? s.name : '（已刪除）'; }
+  function qrSvg(text) { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
+  function checkinUrl(code) { return siteBase + '#checkin=' + code; }
   async function selectStudent(id) {
     S.sel = id; S.notice = null; S.msg = '';
     var p = await sb.from('plans').select('*').eq('student_id', id).maybeSingle();
     S.plan = p.data || { student_id: id, items: [], note: '' };
     var a = await sb.from('assessments').select('*').eq('student_id', id).order('created_at', { ascending: false });
     S.assess = a.data || [];
+    var t = await sb.from('attendance').select('id,session_id,method,created_at').eq('student_id', id).order('created_at', { ascending: false }).limit(60);
+    S.att = t.data || [];
+    var ses = {}; var ids = S.att.map(function (x) { return x.session_id; }).filter(Boolean);
+    if (ids.length) { var cs = await sb.from('class_sessions').select('id,title').in('id', ids); (cs.data || []).forEach(function (x) { ses[x.id] = x.title; }); }
+    S.att.forEach(function (x) { x.title = ses[x.session_id] || (x.method === 'coach' ? '教練幫忙簽到' : '上課'); });
+    var lg = await sb.from('session_ledger').select('*').eq('student_id', id).order('created_at', { ascending: false });
+    S.ledger = lg.data || [];
     render();
   }
   function current() { return S.students.filter(function (s) { return s.id === S.sel; })[0]; }
@@ -112,7 +144,7 @@
   function render() {
     var list = S.students.map(function (s) {
       return '<button class="student' + (s.id === S.sel ? ' on' : '') + '" data-id="' + s.id + '"><span>' + esc(s.name) +
-        (s.consent_at ? '' : ' <small>（還沒打開過）</small>') + '</span><small>' + (s.last ? '最近評估 ' + fmt(s.last).split(' ')[0] : '尚無評估') + '</small></button>';
+        (s.consent_at ? '' : ' <small>（還沒打開過）</small>') + '</span><small>' + (s.hasCredits ? '剩 ' + s.remaining + ' 堂・' : '') + (s.last ? '最近評估 ' + fmt(s.last).split(' ')[0] : '尚無評估') + '</small></button>';
     }).join('') || '<p class="muted">還沒有學員。</p>';
     var side = '<div class="side"><div class="card" style="display:flex;flex-direction:column;gap:10px">' +
       '<h2 style="font-size:19px">新增學員</h2>' +
@@ -159,14 +191,54 @@
         '<div class="row" style="align-items:flex-end"><div style="flex:1 1 160px"><label for="en">名字</label><input id="en" value="' + esc(st.name) + '"></div>' +
         '<div style="flex:2 1 220px"><label for="eno">備註（只有你看得到）</label><input id="eno" value="' + esc(st.note || '') + '"></div><button id="saveInfo" class="ghost">儲存</button></div>' +
         '<div class="row"><button id="reset" class="ghost">重新產生連結和密碼</button><button id="delStu" class="danger">刪除這位學員</button></div></div>' +
+        creditCard(st) +
         '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2 style="font-size:20px">訓練菜單</h2><span class="muted">' + (S.plan.updated_at ? '上次更新 ' + fmt(S.plan.updated_at) : '') + '</span></div>' +
         '<div><label for="pn">給學員的話</label><textarea id="pn" placeholder="例如：這兩週先把右側髖內轉練起來，每週 3 次。">' + esc(S.plan.note || '') + '</textarea></div>' +
         '<div id="items">' + items + '</div>' +
         '<div class="row"><button id="addItem" class="ghost">＋ 加一個動作</button><button id="savePlan">儲存菜單（學員馬上看得到）</button></div></div>' +
         '<div class="card" style="display:flex;flex-direction:column;gap:6px"><h2 style="font-size:20px">評估紀錄（' + S.assess.length + '）</h2>' + assess + '</div></div>';
     }
-    app.innerHTML = (S.msg ? '<p class="' + (S.msgErr ? 'err' : 'muted') + '">' + esc(S.msg) + '</p>' : '') + '<div class="layout">' + side + detail + '</div>';
+    var cls = '<div class="card" style="display:flex;flex-direction:column;gap:14px;margin-bottom:24px"><div class="row" style="justify-content:space-between"><h2 style="font-size:22px">上課簽到</h2>' +
+      (S.sessions.length ? '<button class="small ghost" id="refreshSes">重新整理名單</button>' : '') + '</div>';
+    if (S.sessions.length) {
+      cls += S.sessions.map(function (x) {
+        var who = (S.sesAtt[x.id] || []).map(function (a) { return '<span class="chip">' + esc(nameOf(a.student_id)) + (a.method === 'coach' ? '（教練簽）' : '') + '</span>'; }).join('') || '<span class="muted">還沒有人簽到</span>';
+        return '<div class="class-box"><div class="qr">' + qrSvg(checkinUrl(x.code)) + '</div><div style="display:flex;flex-direction:column;gap:8px;flex:1 1 260px">' +
+          '<strong style="font-size:18px">' + esc(x.title) + '</strong><span class="muted">簽到碼（' + fmt(x.expires_at).split(' ')[1] + ' 前有效）</span><span class="code">' + esc(x.code) + '</span>' +
+          '<div><span class="muted">已簽到 ' + (S.sesAtt[x.id] || []).length + ' 人：</span><div class="scores" style="margin-top:4px">' + who + '</div></div>' +
+          '<div class="row"><button class="small" data-full="' + x.id + '">全螢幕顯示給學員掃</button><button class="small danger" data-close="' + x.id + '">結束簽到</button></div></div></div>';
+      }).join('<hr style="border:0;border-top:1px solid var(--line)">');
+    } else {
+      cls += '<p class="muted" style="margin:0">上課時按「開始上課」，畫面會出現 QR code 和 4 位數簽到碼；學員掃碼或輸入簽到碼就完成簽到，有買堂數的會自動扣一堂。</p>' +
+        '<div class="row" style="align-items:flex-end"><div style="flex:2 1 200px"><label for="ct">課程名稱</label><input id="ct" value="今日課程"></div>' +
+        '<div style="flex:1 1 120px"><label for="ch">簽到開放幾小時</label><select id="ch"><option value="1">1 小時</option><option value="2">2 小時</option><option value="3" selected>3 小時</option><option value="6">6 小時</option></select></div>' +
+        '<button id="startSes">開始上課</button></div>';
+    }
+    cls += '</div>';
+    var full = '';
+    var fs = S.full && S.sessions.filter(function (x) { return x.id === S.full; })[0];
+    if (fs) full = '<div class="full"><strong style="font-family:\'LXGW WenKai TC\',serif;font-size:28px">' + esc(fs.title) + '・用手機相機掃描簽到</strong><div class="qr">' + qrSvg(checkinUrl(fs.code)) + '</div>' +
+      '<span class="muted">或打開網站按「上課簽到」輸入</span><span class="code">' + esc(fs.code) + '</span><span class="muted">已簽到 ' + (S.sesAtt[fs.id] || []).length + ' 人</span><button class="ghost" id="exitFull">關閉全螢幕</button></div>';
+    app.innerHTML = (S.msg ? '<p class="' + (S.msgErr ? 'err' : 'muted') + '">' + esc(S.msg) + '</p>' : '') + cls + '<div class="layout">' + side + detail + '</div>' + full;
     bind();
+  }
+  function creditCard(st) {
+    var buys = S.ledger.filter(function (x) { return x.kind !== 'checkin'; }).map(function (x) {
+      return '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>' + fmt(x.created_at).split(' ')[0] + '　' + (x.delta > 0 ? '+' : '') + x.delta + ' 堂</span><span class="muted">' + esc(x.note || '') + '</span></div>';
+    }).join('');
+    var att = S.att.map(function (x) {
+      return '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>' + fmt(x.created_at) + '　' + esc(x.title) + (x.method === 'coach' ? '（教練簽）' : '') + '</span>' +
+        '<button class="small danger" data-del-att="' + x.id + '">刪除（退回堂數）</button></div>';
+    }).join('') || '<p class="muted" style="margin:0">還沒有上課紀錄。</p>';
+    var open = S.sessions[0];
+    return '<div class="card" style="display:flex;flex-direction:column;gap:12px"><h2 style="font-size:20px">堂數與出席</h2>' +
+      '<div class="row" style="gap:28px"><div><span class="muted">剩餘堂數</span><div class="big">' + (st.hasCredits ? st.remaining : '—') + '</div>' + (st.hasCredits ? '' : '<span class="muted">還沒加過堂數：簽到只記出席、不扣堂</span>') + '</div>' +
+      '<div><span class="muted">累計上課</span><div class="big" style="color:var(--ink)">' + S.att.length + '</div></div></div>' +
+      '<div class="row" style="align-items:flex-end"><div style="flex:0 1 120px"><label for="cd">加堂數</label><input id="cd" type="number" value="10" step="1"></div>' +
+      '<div style="flex:1 1 200px"><label for="cn">備註</label><input id="cn" placeholder="例如：12/3 買 10 堂"></div><button id="addCredit" class="ghost">加入（輸入負數可扣除）</button></div>' +
+      '<div class="row"><button id="coachCheck">' + (open ? '幫他簽到「' + esc(open.title) + '」' : '幫他簽到一堂（沒有開課）') + '</button></div>' +
+      (buys ? '<details><summary>買課紀錄</summary>' + buys + '</details>' : '') +
+      '<details' + (S.att.length ? ' open' : '') + '><summary>出席紀錄（' + S.att.length + '）</summary>' + att + '</details></div>';
   }
   function shareText(name, n) { return name + ' 你好，這是你的 chang.fit 私人檔案連結：\n' + linkOf(n.token) + '\n密碼：' + n.pin + '\n請不要轉傳給別人。'; }
   function readItems() {
@@ -177,7 +249,29 @@
     });
   }
   function flash(t, err) { S.msg = t; S.msgErr = !!err; render(); }
+  var autoTimer = null;
   function bind() {
+    var ss = document.getElementById('startSes');
+    if (ss) ss.onclick = async function () {
+      ss.disabled = true;
+      var r = await sb.rpc('coach_start_session', { p_title: document.getElementById('ct').value.trim(), p_hours: +document.getElementById('ch').value });
+      if (r.error) return flash('開始上課失敗：' + r.error.message, true);
+      await loadSessions(); S.msg = ''; render();
+    };
+    var rs = document.getElementById('refreshSes'); if (rs) rs.onclick = async function () { await loadStudents(); render(); };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (b) {
+      b.onclick = async function () {
+        if (!confirm('結束後學員就不能再用這組簽到碼簽到。確定嗎？')) return;
+        var r = await sb.from('class_sessions').update({ closed: true }).eq('id', b.getAttribute('data-close'));
+        if (r.error) return flash('失敗：' + r.error.message, true);
+        S.full = null; await loadSessions(); render();
+      };
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-full]'), function (b) { b.onclick = function () { S.full = b.getAttribute('data-full'); render(); }; });
+    var ef = document.getElementById('exitFull'); if (ef) ef.onclick = function () { S.full = null; render(); };
+    // 開課中每 15 秒自動更新簽到名單
+    clearTimeout(autoTimer);
+    if (S.sessions.length) autoTimer = setTimeout(async function () { var a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { bind(); return; } await loadStudents(); render(); }, 15000);
     Array.prototype.forEach.call(document.querySelectorAll('.student'), function (b) { b.onclick = function () { selectStudent(b.getAttribute('data-id')); }; });
     var add = document.getElementById('add');
     if (add) add.onclick = async function () {
@@ -209,6 +303,27 @@
       if (r.error) return flash('刪除失敗：' + r.error.message, true);
       S.sel = null; await loadStudents(); flash('已刪除');
     };
+    document.getElementById('addCredit').onclick = async function () {
+      var n = parseInt(document.getElementById('cd').value, 10); if (!n) return;
+      var r = await sb.from('session_ledger').insert({ student_id: st.id, delta: n, kind: n > 0 ? 'buy' : 'adjust', note: document.getElementById('cn').value.trim() || (n > 0 ? '買 ' + n + ' 堂' : '調整') });
+      if (r.error) return flash('失敗：' + r.error.message, true);
+      await loadStudents(); await selectStudent(st.id);
+    };
+    document.getElementById('coachCheck').onclick = async function () {
+      var open = S.sessions[0];
+      var r = await sb.rpc('coach_checkin', { p_student: st.id, p_session: open ? open.id : null });
+      if (r.error) return flash('簽到失敗：' + r.error.message, true);
+      await loadStudents(); await selectStudent(st.id);
+      flash(r.data.already ? st.name + ' 這堂已經簽過了' : st.name + ' 簽到完成' + (current().hasCredits ? '，剩 ' + r.data.remaining + ' 堂' : ''));
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-del-att]'), function (b) {
+      b.onclick = async function () {
+        if (!confirm('刪除這筆出席紀錄？扣掉的堂數會退回。')) return;
+        var r = await sb.from('attendance').delete().eq('id', b.getAttribute('data-del-att'));
+        if (r.error) return flash('刪除失敗：' + r.error.message, true);
+        await loadStudents(); await selectStudent(st.id);
+      };
+    });
     document.getElementById('addItem').onclick = function () { S.plan.items = readItems().concat([{ video: null, name: '', dose: '', note: '' }]); render(); };
     Array.prototype.forEach.call(document.querySelectorAll('.plan-item [data-act]'), function (b) {
       b.onclick = function () {

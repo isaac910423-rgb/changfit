@@ -41,7 +41,7 @@ cloud_tags = ''
 cfgp = os.path.join(here, 'cloud-config.json')
 if os.path.exists(cfgp):
     cfg = json.load(open(cfgp))
-    for f in ['supabase-2.120.0.js', 'cloud.js', 'coach.html']:
+    for f in ['supabase-2.120.0.js', 'cloud.js', 'coach.html', 'qrcode-1.4.4.js']:
         shutil.copy(os.path.join(here, f), os.path.join(out, f))
     open(os.path.join(out, 'config.js'), 'w').write('window.CHANGFIT_CONFIG = ' + json.dumps(cfg) + ';\n')
     cloud_tags = ('<script src="supabase-2.120.0.js"></script>\n'
