@@ -165,7 +165,7 @@
       '<button id="add">建立並產生私人連結</button></div>' +
       '<div style="display:flex;flex-direction:column;gap:6px"><h2 style="font-size:19px">學員（' + S.students.length + '）</h2>' + list + '</div></div>';
     var st = current(), detail = '';
-    if (!st) detail = '<div class="detail"><div class="card"><p class="muted" style="margin:0">從左邊選一位學員，或新增學員。</p></div></div>';
+    if (!st) detail = '<div class="detail"><div class="card"><p class="muted" style="margin:0">點學員名單裡的名字，就能看他的連結設定、堂數、訓練菜單和評估紀錄。</p></div></div>';
     else {
       var notice = S.notice ? '<div class="notice"><strong>' + esc(st.name) + ' 的私人連結和密碼（只會顯示這一次，請現在傳給學員）</strong>' +
         '<code id="lnk">' + esc(linkOf(S.notice.token)) + '</code><span>密碼：<span class="pin">' + esc(S.notice.pin) + '</span></span>' +
