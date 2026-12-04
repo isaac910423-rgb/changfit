@@ -53,11 +53,13 @@
   .full .qr svg { width: min(70vw, 60vh); height: min(70vw, 60vh); }
   .full .code { font-size: min(14vw, 96px); }
   details summary { cursor: pointer; color: var(--wine); }
+  .lift-row { display: grid; grid-template-columns: minmax(0, 2.4fr) repeat(3, minmax(0, 1fr)) auto; gap: 6px; align-items: center; }
+  .lift-row input { padding: 10px 8px; }
 </style>
 </head>
 <body>
 <header>
-  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/04-A</small></span>
+  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/04-B</small></span>
   <span class="row" style="gap:12px"><a class="btn small ghost" href="./" style="min-height:36px">回到網站首頁</a><span id="who" class="muted"></span></span>
 </header>
 <main id="app"><p class="muted">載入中…</p></main>
@@ -152,11 +154,14 @@
     var me = S.students.filter(function (x) { return x.id === id; })[0];
     var lg = await sb.from('session_ledger').select('*').eq('pool_id', me ? me.pool : id).order('created_at', { ascending: false });
     S.ledger = lg.data || [];
+    var gl = await sb.from('session_logs').select('*').eq('student_id', id).order('log_date', { ascending: false }).order('created_at', { ascending: false });
+    S.logs = gl.error ? null : (gl.data || []); S.draft = null; S.draftLocked = true; S.editId = null;
     render();
   }
   function current() { return S.students.filter(function (s) { return s.id === S.sel; })[0]; }
 
   function render() {
+    if (S.draftLocked) S.draftLocked = false; else if (document.getElementById('logCard')) S.draft = readLog();
     var list = S.students.map(function (s) {
       return '<button class="student' + (s.id === S.sel ? ' on' : '') + '" data-id="' + s.id + '"><span>' + esc(s.name) +
         (s.consent_at ? '' : ' <small>（還沒打開過）</small>') + '</span><small>' + (s.hasCredits ? '剩 ' + s.remaining + ' 堂' + (s.partners.length ? '（共用）' : '') + '・' : '') + (s.last ? '最近評估 ' + fmt(s.last).split(' ')[0] : '尚無評估') + '</small></button>';
@@ -206,7 +211,7 @@
         '<div class="row" style="align-items:flex-end"><div style="flex:1 1 160px"><label for="en">名字</label><input id="en" value="' + esc(st.name) + '"></div>' +
         '<div style="flex:2 1 220px"><label for="eno">備註（只有你看得到）</label><input id="eno" value="' + esc(st.note || '') + '"></div><button id="saveInfo" class="ghost">儲存</button></div>' +
         '<div class="row"><button id="reset" class="ghost">重新產生連結和密碼</button><button id="delStu" class="danger">刪除這位學員</button></div></div>' +
-        creditCard(st) +
+        creditCard(st) + logCard(st) +
         '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2 style="font-size:20px">訓練菜單</h2><span class="muted">' + (S.plan.updated_at ? '上次更新 ' + fmt(S.plan.updated_at) : '') + '</span></div>' +
         '<div><label for="pn">給學員的話</label><textarea id="pn" placeholder="例如：這兩週先把右側髖內轉練起來，每週 3 次。">' + esc(S.plan.note || '') + '</textarea></div>' +
         '<div id="items">' + items + '</div>' +
@@ -265,6 +270,89 @@
       (buys ? '<details><summary>買課紀錄</summary>' + buys + '</details>' : '') +
       (used ? '<details><summary>共用堂數的使用紀錄</summary>' + used + '</details>' : '') +
       '<details' + (S.att.length ? ' open' : '') + '><summary>出席紀錄（' + S.att.length + '）</summary>' + att + '</details></div>';
+  }
+
+  // ---------- 每堂上課紀錄（進步圖表的資料） ----------
+  var TESTS = [['test-pelvis-shift', '骨盆左右橫移'], ['test-pelvis-rot', '骨盆旋轉'], ['test-pelvis-tilt', '骨盆前後傾'], ['test-abd', '肩關節外展'], ['test-trot', '胸椎旋轉'], ['test-sidebend', '軀幹側彎']];
+  var BODY = [['weight', '體重', 'kg'], ['fat', '體脂', '%'], ['waist', '腰圍', 'cm']];
+  function today() { var d = new Date(Date.now() + 8 * 3600e3); return d.toISOString().slice(0, 10); }
+  function emptyDraft() { return { date: today(), lifts: [{ name: '', kg: '', reps: '', sets: '' }], body: {}, tests: {}, pain: '', fatigue: '', note: '' }; }
+  function numOrNull(v) { v = String(v == null ? '' : v).trim(); if (v === '') return null; var n = Number(v); return isFinite(n) ? n : null; }
+  function readLog() {
+    var c = document.getElementById('logCard'); if (!c) return S.draft;
+    var g = function (id) { var e = document.getElementById(id); return e ? e.value : ''; };
+    var d = { date: g('lgDate') || today(), lifts: [], body: {}, tests: {}, pain: g('lgPain'), fatigue: g('lgFat'), note: g('lgNote') };
+    Array.prototype.forEach.call(c.querySelectorAll('.lift-row'), function (r) {
+      var f = function (k) { return r.querySelector('[data-l="' + k + '"]').value; };
+      d.lifts.push({ name: f('name'), kg: f('kg'), reps: f('reps'), sets: f('sets') });
+    });
+    BODY.forEach(function (b) { d.body[b[0]] = g('lgB_' + b[0]); });
+    TESTS.forEach(function (t) { d.tests[t[0]] = g('lgT_' + t[0]); });
+    return d;
+  }
+  function draftToData(d) {
+    var out = { lifts: [], body: {}, tests: {} };
+    d.lifts.forEach(function (l) { var nm = (l.name || '').trim(); if (!nm) return; out.lifts.push({ name: nm, kg: numOrNull(l.kg), reps: numOrNull(l.reps), sets: numOrNull(l.sets) }); });
+    BODY.forEach(function (b) { var v = numOrNull(d.body[b[0]]); if (v !== null) out.body[b[0]] = v; });
+    TESTS.forEach(function (t) { var v = numOrNull(d.tests[t[0]]); if (v !== null) out.tests[t[0]] = v; });
+    var p = numOrNull(d.pain), f = numOrNull(d.fatigue);
+    if (p !== null) out.pain = p; if (f !== null) out.fatigue = f;
+    if ((d.note || '').trim()) out.note = d.note.trim();
+    return out;
+  }
+  function dataToDraft(row) {
+    var x = row.data || {}, d = emptyDraft(); d.date = row.log_date;
+    d.lifts = (x.lifts || []).map(function (l) { return { name: l.name || '', kg: l.kg == null ? '' : l.kg, reps: l.reps == null ? '' : l.reps, sets: l.sets == null ? '' : l.sets }; });
+    if (!d.lifts.length) d.lifts = [{ name: '', kg: '', reps: '', sets: '' }];
+    BODY.forEach(function (b) { d.body[b[0]] = x.body && x.body[b[0]] != null ? x.body[b[0]] : ''; });
+    TESTS.forEach(function (t) { d.tests[t[0]] = x.tests && x.tests[t[0]] != null ? x.tests[t[0]] : ''; });
+    d.pain = x.pain == null ? '' : x.pain; d.fatigue = x.fatigue == null ? '' : x.fatigue; d.note = x.note || '';
+    return d;
+  }
+  function liftText(l) { return l.name + (l.kg != null ? ' ' + l.kg + 'kg' : '') + (l.reps != null ? ' × ' + l.reps + ' 下' : '') + (l.sets != null ? ' × ' + l.sets + ' 組' : ''); }
+  function logSummary(x) {
+    var parts = [];
+    (x.lifts || []).forEach(function (l) { parts.push(esc(liftText(l))); });
+    BODY.forEach(function (b) { if (x.body && x.body[b[0]] != null) parts.push(b[1] + ' ' + x.body[b[0]] + b[2]); });
+    TESTS.forEach(function (t) { if (x.tests && x.tests[t[0]] != null) parts.push(t[1] + ' ' + x.tests[t[0]] + ' 分'); });
+    if (x.pain != null) parts.push('疼痛 ' + x.pain); if (x.fatigue != null) parts.push('疲勞 ' + x.fatigue);
+    return parts.join('・') + (x.note ? '<br><span class="muted">' + esc(x.note) + '</span>' : '');
+  }
+  function sel010(id, v, label) {
+    var o = '<option value="">—</option>'; for (var i = 0; i <= 10; i++) o += '<option' + (String(v) === String(i) ? ' selected' : '') + '>' + i + '</option>';
+    return '<div style="flex:1 1 120px"><label for="' + id + '">' + label + '</label><select id="' + id + '">' + o + '</select></div>';
+  }
+  function logCard(st) {
+    if (S.logs === null) return '<div class="card"><h2 style="font-size:20px">上課紀錄</h2><p class="err" style="margin:0">請先到 Supabase 執行「上課紀錄」的資料庫更新，這裡才能使用。</p></div>';
+    var d = S.draft || emptyDraft();
+    var names = {}; S.logs.forEach(function (r) { ((r.data || {}).lifts || []).forEach(function (l) { names[l.name] = 1; }); });
+    (S.plan.items || []).forEach(function (it) { if (it.name) names[it.name] = 1; });
+    var dl = '<datalist id="liftNames">' + Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
+    var lifts = d.lifts.map(function (l, i) {
+      return '<div class="lift-row" data-i="' + i + '"><input data-l="name" list="liftNames" placeholder="動作，例如：深蹲" value="' + esc(l.name) + '">' +
+        '<input data-l="kg" inputmode="decimal" placeholder="kg" value="' + esc(l.kg) + '"><input data-l="reps" inputmode="numeric" placeholder="下" value="' + esc(l.reps) + '">' +
+        '<input data-l="sets" inputmode="numeric" placeholder="組" value="' + esc(l.sets) + '"><button class="small danger" data-lift-del="' + i + '" aria-label="刪除這個動作">✕</button></div>';
+    }).join('');
+    var body = BODY.map(function (b) { return '<div style="flex:1 1 90px"><label for="lgB_' + b[0] + '">' + b[1] + '（' + b[2] + '）</label><input id="lgB_' + b[0] + '" inputmode="decimal" value="' + esc(d.body[b[0]] == null ? '' : d.body[b[0]]) + '"></div>'; }).join('');
+    var tests = TESTS.map(function (t) {
+      var v = d.tests[t[0]], o = '<option value="">—</option>'; for (var i = 1; i <= 5; i++) o += '<option' + (String(v) === String(i) ? ' selected' : '') + '>' + i + '</option>';
+      return '<div style="flex:1 1 130px"><label for="lgT_' + t[0] + '">' + t[1] + '</label><select id="lgT_' + t[0] + '">' + o + '</select></div>';
+    }).join('');
+    var hasBody = BODY.some(function (b) { return String(d.body[b[0]] == null ? '' : d.body[b[0]]) !== ''; });
+    var hasTests = TESTS.some(function (t) { return String(d.tests[t[0]] == null ? '' : d.tests[t[0]]) !== ''; });
+    var hist = S.logs.map(function (r) {
+      return '<div style="border-bottom:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:4px"><div class="row" style="justify-content:space-between"><strong>' + esc(r.log_date) + '</strong><span class="row" style="gap:6px"><button class="small ghost" data-log-edit="' + r.id + '">修改</button><button class="small danger" data-log-del="' + r.id + '">刪除</button></span></div><span style="font-size:14px">' + logSummary(r.data || {}) + '</span></div>';
+    }).join('') || '<p class="muted" style="margin:0">還沒有紀錄。每堂課記一次，學員的「我的紀錄」就會畫出進步圖表。</p>';
+    return '<div class="card" id="logCard" style="display:flex;flex-direction:column;gap:12px"><div class="row" style="justify-content:space-between"><h2 style="font-size:20px">' + (S.editId ? '修改上課紀錄' : '今天的上課紀錄') + '</h2><span class="muted">學員會在「我的紀錄」看到進步圖表</span></div>' + dl +
+      '<div style="max-width:200px"><label for="lgDate">日期</label><input id="lgDate" type="date" value="' + esc(d.date) + '"></div>' +
+      '<div><label>動作重量（公斤・次數・組數）</label><div style="display:flex;flex-direction:column;gap:8px">' + lifts + '</div></div>' +
+      '<div class="row"><button class="small ghost" id="liftAdd">＋ 加一個動作</button>' + (S.logs.length ? '<button class="small ghost" id="liftLast">帶入上次的動作</button>' : '') + '</div>' +
+      '<details' + (hasBody ? ' open' : '') + '><summary>身體數據</summary><div class="row" style="margin-top:8px">' + body + '</div></details>' +
+      '<details' + (hasTests ? ' open' : '') + '><summary>動作測試分數（1–5）</summary><div class="row" style="margin-top:8px">' + tests + '</div></details>' +
+      '<div class="row">' + sel010('lgPain', d.pain, '疼痛（0 不痛–10）') + sel010('lgFat', d.fatigue, '疲勞（0–10）') + '</div>' +
+      '<div><label for="lgNote">備註（學員看得到）</label><textarea id="lgNote" placeholder="例如：今天深蹲膝蓋比較穩">' + esc(d.note) + '</textarea></div>' +
+      '<div class="row"><button id="logSave">' + (S.editId ? '儲存修改' : '儲存這堂紀錄') + '</button>' + (S.editId ? '<button class="ghost" id="logCancel">取消修改</button>' : '') + '</div>' +
+      '<details' + (S.logs.length ? ' open' : '') + '><summary>過去的紀錄（' + S.logs.length + '）</summary>' + hist + '</details></div>';
   }
   function shareText(name, n) { return name + ' 你好，這是你的 chang.fit 私人檔案連結：\n' + linkOf(n.token) + '\n密碼：' + n.pin + '\n請不要轉傳給別人。'; }
   function readItems() {
@@ -370,6 +458,40 @@
         await loadStudents(); await selectStudent(st.id);
       };
     });
+
+    if (document.getElementById('logCard') && S.logs) {
+      var la = document.getElementById('liftAdd');
+      if (la) la.onclick = function () { var d = readLog(); d.lifts.push({ name: '', kg: '', reps: '', sets: '' }); S.draft = d; S.draftLocked = true; render(); };
+      var ll = document.getElementById('liftLast');
+      if (ll) ll.onclick = function () {
+        var last = S.logs.filter(function (r) { return ((r.data || {}).lifts || []).length; })[0]; if (!last) return flash('之前的紀錄沒有動作', true);
+        var d = readLog(); d.lifts = d.lifts.filter(function (l) { return (l.name || '').trim(); }).concat(dataToDraft(last).lifts); S.draft = d; S.draftLocked = true; render();
+      };
+      Array.prototype.forEach.call(document.querySelectorAll('[data-lift-del]'), function (b) {
+        b.onclick = function () { var d = readLog(); d.lifts.splice(+b.getAttribute('data-lift-del'), 1); if (!d.lifts.length) d.lifts.push({ name: '', kg: '', reps: '', sets: '' }); S.draft = d; S.draftLocked = true; render(); };
+      });
+      document.getElementById('logSave').onclick = async function () {
+        var d = readLog(), data = draftToData(d);
+        if (!data.lifts.length && !Object.keys(data.body).length && !Object.keys(data.tests).length && data.pain == null && data.fatigue == null && !data.note) return flash('這堂還沒填任何東西', true);
+        this.disabled = true;
+        var r = S.editId ? await sb.from('session_logs').update({ log_date: d.date, data: data }).eq('id', S.editId)
+                         : await sb.from('session_logs').insert({ student_id: st.id, log_date: d.date, data: data });
+        if (r.error) { this.disabled = false; return flash('儲存失敗：' + r.error.message, true); }
+        var was = S.editId; await selectStudent(st.id); flash(was ? '已修改 ' + d.date + ' 的紀錄' : '已儲存 ' + d.date + ' 的紀錄，學員的進步圖表會自動更新');
+      };
+      var lc = document.getElementById('logCancel'); if (lc) lc.onclick = function () { S.editId = null; S.draft = null; S.draftLocked = true; render(); };
+      Array.prototype.forEach.call(document.querySelectorAll('[data-log-edit]'), function (b) {
+        b.onclick = function () { var row = S.logs.filter(function (r) { return r.id === b.getAttribute('data-log-edit'); })[0]; S.editId = row.id; S.draft = dataToDraft(row); S.draftLocked = true; render(); document.getElementById('logCard').scrollIntoView({ behavior: 'smooth' }); };
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-log-del]'), function (b) {
+        b.onclick = async function () {
+          if (!confirm('刪除這筆上課紀錄？')) return;
+          var r = await sb.from('session_logs').delete().eq('id', b.getAttribute('data-log-del'));
+          if (r.error) return flash('刪除失敗：' + r.error.message, true);
+          await selectStudent(st.id);
+        };
+      });
+    }
     document.getElementById('addItem').onclick = function () { S.plan.items = readItems().concat([{ video: null, name: '', dose: '', note: '' }]); render(); };
     Array.prototype.forEach.call(document.querySelectorAll('.plan-item [data-act]'), function (b) {
       b.onclick = function () {

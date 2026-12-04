@@ -88,7 +88,7 @@ body{margin:0;background:#F3EDE3}
       <sc-if value="{{profCredits}}" hint-placeholder-val="{{ false }}">
         <span style="display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 14px; border: 2px solid {{profRemainColor}}; color: {{profRemainColor}}; background: #FBF8F2"><span style="font-size: 14px">剩餘</span><strong style="font-family: 'Cormorant Garamond', serif; font-size: 30px; line-height: 1">{{profRemaining}}</strong><span style="font-size: 14px">堂</span><span style="font-size: 12px; color: #6E5A55">{{profSharedText}}</span></span>
         <sc-if value="{{profRemainLow}}" hint-placeholder-val="{{ false }}">
-          <span style="font-size: 13px; color: #8A1C1C">{{profRemainMsg}}</span>
+          <span style="font-size: 13px; color: {{profRemainColor}}">{{profRemainMsg}}</span>
         </sc-if>
       </sc-if>
       <button onClick="{{toggleCheckin}}" style="min-height: 36px; padding: 0 14px; border: 1px solid {{wine}}; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; cursor: pointer">上課簽到</button>
@@ -967,6 +967,27 @@ body{margin:0;background:#F3EDE3}
             </div>
           </sc-for>
         </div>
+        <sc-if value="{{hasProgress}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 14px">
+            <h2 style="margin: 0; padding-bottom: 10px; border-bottom: 1px solid {{wine}}; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 24px; font-weight: 700">進步圖表</h2>
+            <p style="margin: 0; color: #6E5A55; font-size: 14px">{{progressIntro}}</p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px">
+              <sc-for list="{{charts}}" as="c" hint-placeholder-count="2">
+                <div style="padding: 14px 16px; background: #FBF8F2; border: 1px solid rgba(42,26,28,0.12); display: flex; flex-direction: column; gap: 6px">
+                  <span style="font-size: 12px; letter-spacing: 0.12em; color: #6E5A55">{{c.group}}</span>
+                  <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><strong style="font-size: 17px">{{c.title}}</strong><span style="font-size: 14px; font-weight: 600; color: {{c.deltaColor}}">{{c.delta}}</span></div>
+                  <div style="display: flex; align-items: baseline; gap: 6px"><span style="font-family: 'Cormorant Garamond', serif; font-size: 34px; font-weight: 600; line-height: 1; color: {{wine}}">{{c.last}}</span><span style="font-size: 13px; color: #6E5A55">{{c.unit}}</span></div>
+                  <svg viewBox="0 0 300 110" style="display: block; width: 100%; height: auto; overflow: visible" role="img" aria-label="{{c.title}} 的變化">
+                    <path d="{{c.grid}}" stroke="rgba(42,26,28,0.12)" stroke-width="1" fill="none"></path>
+                    <path d="{{c.line}}" stroke="{{wine}}" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="round"></path>
+                    <path d="{{c.dots}}" fill="{{wine}}"></path>
+                  </svg>
+                  <div style="display: flex; justify-content: space-between; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #6E5A55"><span>{{c.d0}}</span><span>{{c.range}}</span><span>{{c.d1}}</span></div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-if>
         <div style="display: flex; flex-direction: column; gap: 14px">
           <h2 style="margin: 0; padding-bottom: 10px; border-bottom: 1px solid {{wine}}; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 24px; font-weight: 700">上課紀錄</h2>
           <div style="display: flex; flex-wrap: wrap; gap: 12px">
@@ -978,7 +999,7 @@ body{margin:0;background:#F3EDE3}
                 </sc-if>
                 <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 600; line-height: 1.1; color: {{wine}}">{{profRemaining}}</span>
                 <sc-if value="{{profRemainLow}}" hint-placeholder-val="{{ false }}">
-                  <span style="font-size: 13px; color: #8A1C1C">快用完了，記得跟教練續課</span>
+                  <span style="font-size: 13px; color: {{profRemainColor}}">{{profRemainMsg}}</span>
                 </sc-if>
               </div>
             </sc-if>
@@ -1160,7 +1181,7 @@ class Component extends DCLogic {
         return;
       }
       self.setState({ prof: { status: d.consented ? 'ready' : 'consent', pin: pin, name: d.name, plan: d.plan || {}, assessments: d.assessments || [],
-        remaining: d.remaining || 0, hasCredits: !!d.has_credits, sharedWith: d.shared_with || [], attendance: d.attendance || [], attendCount: d.attend_count || 0 }, pinVal: '' });
+        remaining: d.remaining || 0, hasCredits: !!d.has_credits, sharedWith: d.shared_with || [], attendance: d.attendance || [], attendCount: d.attend_count || 0, logs: d.logs || [] }, pinVal: '' });
       if (d.consented) { self.pendingCheckin(); }
     });
   }
@@ -1182,7 +1203,7 @@ class Component extends DCLogic {
       }
       p.remaining = r.remaining; if (r.has_credits !== undefined) { p.hasCredits = !!r.has_credits; }
       var msg = (r.already ? '你已經簽過「' + r.title + '」了。' : '簽到成功：' + r.title + '。') +
-        (p.hasCredits ? '剩餘 ' + r.remaining + ' 堂。' + (r.remaining <= 0 ? '堂數已經用完，請跟教練續課。' : r.remaining <= 2 ? '快用完了，記得跟教練續課。' : '') : '');
+        (p.hasCredits ? '剩餘 ' + r.remaining + ' 堂。' + (r.remaining <= 0 ? '🎉 恭喜你又上完 10 次教練課！續課請跟教練說。' : r.remaining <= 2 ? '快用完了，記得跟教練續課。' : '') : '');
       self.setState({ checkinBusy: false, checkinMsg: msg, checkinErr: false, checkinCode: '', prof: p });
     });
   }
@@ -1367,6 +1388,7 @@ class Component extends DCLogic {
         left: typeof r.left === 'number' ? r.left + '°' : r.left, right: typeof r.right === 'number' ? r.right + '°' : r.right,
         diff: typeof r.diff === 'number' ? r.diff + '°' : r.diff }, chipFor(r.level));
     };
+
     var testCards = TEST_LIST.map(function (v) {
       var myUrl = rec[v.id] || '';
       var a = ana[v.id] || {};
@@ -1600,6 +1622,52 @@ class Component extends DCLogic {
     // ===== 學員私人檔案 =====
     var cloud = window.ChangfitCloud || null;
     var prof = st.prof || { status: cloud && cloud.token ? 'pin' : 'none' };
+    var charts = (function () {
+      var logs = (prof.logs || []).slice(), out = [];
+      var r1 = function (v) { return Math.round(v * 10) / 10; };
+      var years = {}; logs.forEach(function (g) { years[String(g.date).slice(0, 4)] = 1; });
+      var md = function (d) { var a = String(d).split('-'); return (Object.keys(years).length > 1 ? a[0] + '/' : '') + (+a[1]) + '/' + (+a[2]); };
+      var mk = function (group, title, unit, pts, dir, fixed) {
+        if (!pts.length) return;
+        var vs = pts.map(function (p) { return p.v; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
+        var lo = fixed ? fixed[0] : mn, hi = fixed ? fixed[1] : mx;
+        if (hi === lo) { hi += 1; lo -= 1; }
+        if (!fixed) { var padv = (hi - lo) * 0.12; hi += padv; lo -= padv; }
+        var W = 300, H = 110, px = 10, py = 10, n = pts.length;
+        var X = function (i) { return n === 1 ? W / 2 : px + i * (W - 2 * px) / (n - 1); };
+        var Y = function (v) { return H - py - (v - lo) / (hi - lo) * (H - 2 * py); };
+        var line = n > 1 ? pts.map(function (p, i) { return (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.v).toFixed(1); }).join(' ') : '';
+        var dots = pts.map(function (p, i) { var x = X(i), y = Y(p.v); return 'M' + (x - 4).toFixed(1) + ' ' + y.toFixed(1) + ' a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0'; }).join(' ');
+        var diff = r1(vs[n - 1] - vs[0]);
+        var good = dir === 'up' ? diff > 0 : dir === 'down' ? diff < 0 : null;
+        out.push({ group: group, title: title, unit: unit, last: String(r1(vs[n - 1])), line: line, dots: dots,
+          grid: 'M0 ' + py + ' H' + W + ' M0 ' + (H - py) + ' H' + W,
+          delta: n < 2 ? '第一次紀錄' : diff === 0 ? '持平' : (diff > 0 ? '+' : '') + diff + ' ' + unit + '（' + n + ' 次）',
+          deltaColor: n < 2 || diff === 0 ? '#6E5A55' : good === null ? wine : good ? '#1F6F4A' : '#8A1C1C',
+          range: n < 2 ? '' : '最低 ' + r1(mn) + '・最高 ' + r1(mx), d0: md(pts[0].d), d1: n > 1 ? md(pts[n - 1].d) : '' });
+      };
+      var cnt = {}, kgSeen = {};
+      logs.forEach(function (g) { ((g.data || {}).lifts || []).forEach(function (l) { if (!l.name) return; cnt[l.name] = (cnt[l.name] || 0) + 1; if (l.kg != null) kgSeen[l.name] = 1; }); });
+      Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; }).slice(0, 8).forEach(function (name) {
+        var useKg = !!kgSeen[name], pts = [];
+        logs.forEach(function (g) {
+          var best = null;
+          ((g.data || {}).lifts || []).forEach(function (l) { if (l.name !== name) return; var v = useKg ? l.kg : l.reps; if (v != null && (best === null || v > best)) best = v; });
+          if (best !== null) pts.push({ d: g.date, v: best });
+        });
+        mk('動作重量', name, useKg ? 'kg' : '下', pts, 'up');
+      });
+      [['weight', '體重', 'kg', null], ['fat', '體脂', '%', 'down'], ['waist', '腰圍', 'cm', 'down']].forEach(function (b) {
+        mk('身體數據', b[1], b[2], logs.filter(function (g) { return g.data && g.data.body && g.data.body[b[0]] != null; }).map(function (g) { return { d: g.date, v: g.data.body[b[0]] }; }), b[3]);
+      });
+      [['test-pelvis-shift', '骨盆左右橫移'], ['test-pelvis-rot', '骨盆旋轉'], ['test-pelvis-tilt', '骨盆前後傾'], ['test-abd', '肩關節外展'], ['test-trot', '胸椎旋轉'], ['test-sidebend', '軀幹側彎']].forEach(function (t) {
+        mk('動作測試（1–5 分）', t[1], '分', logs.filter(function (g) { return g.data && g.data.tests && g.data.tests[t[0]] != null; }).map(function (g) { return { d: g.date, v: g.data.tests[t[0]] }; }), 'up', [1, 5]);
+      });
+      [['pain', '疼痛'], ['fatigue', '疲勞']].forEach(function (k) {
+        mk('身體狀態（0–10）', k[1], '', logs.filter(function (g) { return g.data && g.data[k[0]] != null; }).map(function (g) { return { d: g.date, v: g.data[k[0]] }; }), 'down', [0, 10]);
+      });
+      return out;
+    })();
     var profReady = prof.status === 'ready';
     var fmtDate = function (iso) { try { var d = new Date(iso); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); } catch (e) { return ''; } };
     var planItems = ((prof.plan && prof.plan.items) || []).map(function (it, i) {
@@ -1669,8 +1737,9 @@ class Component extends DCLogic {
       checkinBusy: !!st.checkinBusy, checkinMsg: st.checkinMsg || '', hasCheckinMsg: !!st.checkinMsg,
       checkinMsgColor: st.checkinErr ? '#8A1C1C' : wine,
       checkinCanType: profReady,
-      profCredits: !!prof.hasCredits, profRemaining: String(prof.remaining || 0), profRemainLow: !!prof.hasCredits && (prof.remaining || 0) <= 2, profRemainColor: (prof.hasCredits && (prof.remaining || 0) <= 2) ? '#8A1C1C' : wine, profRemainMsg: (prof.remaining || 0) <= 0 ? '堂數已用完，請跟教練續課' : '快用完了，記得跟教練續課',
+      profCredits: !!prof.hasCredits, profRemaining: String(prof.remaining || 0), profRemainLow: !!prof.hasCredits && (prof.remaining || 0) <= 2, profRemainColor: (prof.hasCredits && (prof.remaining || 0) <= 0) ? '#1F6F4A' : (prof.hasCredits && (prof.remaining || 0) <= 2) ? '#8A1C1C' : wine, profRemainMsg: (prof.remaining || 0) <= 0 ? '🎉 恭喜你又上完 10 次教練課！續課請跟教練說' : '快用完了，記得跟教練續課',
       attendCount: String(prof.attendCount || 0),
+      charts: charts, hasProgress: charts.length > 0, progressIntro: '教練每堂課的紀錄，共 ' + (prof.logs || []).length + ' 次。綠色代表進步，紅色代表需要再加油。',
       profShared: (prof.sharedWith || []).length > 0, profSharedText: (prof.sharedWith || []).length ? '與 ' + prof.sharedWith.join('、') + ' 共用' : '',
       attendList: (prof.attendance || []).map(function (a) { return { date: fmtDate(a.at), title: a.title || '上課' }; }),
       hasAttend: (prof.attendance || []).length > 0, noAttend: (prof.attendance || []).length === 0,

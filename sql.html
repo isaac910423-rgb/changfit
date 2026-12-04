@@ -3,7 +3,7 @@
 <h2>紙本簽到匯入</h2><p>按下面的按鈕，整份 SQL 就會被複製。然後到 Supabase 的 SQL Editor 貼上，按 Run。</p>
 <button id="b" disabled>載入中…</button><p id="m"></p><textarea id="t" readonly></textarea>
 <script>
-var F={'1':['import-2026-12-04-紙本簽到.sql','紙本簽到匯入（謝合益、王姿仁、劉美玲、劉芯瑩）'],'2':['import-2026-12-04-周岱莉.sql','新學員：周岱莉']},q=(location.search.match(/f=(\w+)/)||[])[1]||'1',f='supabase/'+encodeURIComponent(F[q][0]);document.querySelector('h2').textContent=F[q][1],t=document.getElementById('t'),b=document.getElementById('b'),m=document.getElementById('m');
+var F={'1':['import-2026-12-04-紙本簽到.sql','紙本簽到匯入（謝合益、王姿仁、劉美玲、劉芯瑩）'],'2':['import-2026-12-04-周岱莉.sql','新學員：周岱莉'],'3':['update-2026-12-04-上課紀錄與林之玥.sql','上課紀錄功能＋新學員林之玥']},q=(location.search.match(/f=(\w+)/)||[])[1]||'1',f='supabase/'+encodeURIComponent(F[q][0]);document.querySelector('h2').textContent=F[q][1],t=document.getElementById('t'),b=document.getElementById('b'),m=document.getElementById('m');
 fetch(f+'?v='+Date.now()).then(function(r){return r.text()}).then(function(s){t.value=s;b.disabled=false;b.textContent='一鍵複製 SQL'});
 b.onclick=function(){t.focus();t.select();t.setSelectionRange(0,t.value.length);var ok=false;try{ok=document.execCommand('copy')}catch(e){}
 if(navigator.clipboard){navigator.clipboard.writeText(t.value).then(function(){m.textContent='✅ 已複製！去 Supabase 貼上吧'},function(){m.textContent=ok?'✅ 已複製！去 Supabase 貼上吧':'沒複製成功，請長按下面的框框選「全選」再拷貝'})}else m.textContent=ok?'✅ 已複製！':'請長按下面的框框選「全選」再拷貝'};
