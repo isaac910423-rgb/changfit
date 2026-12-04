@@ -86,7 +86,10 @@ body{margin:0;background:#F3EDE3}
     <div style="max-width: 1100px; margin: 0 auto; padding: 14px 24px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px">
       <span style="font-size: 13px; letter-spacing: 0.06em; padding: 5px 12px; background: {{wine}}; color: #F3EDE3">{{profName}} 的私人檔案</span>
       <sc-if value="{{profCredits}}" hint-placeholder-val="{{ false }}">
-        <span style="font-size: 13px; padding: 4px 10px; border: 1px solid {{wine}}; color: {{wine}}">剩 {{profRemaining}} 堂</span>
+        <span style="display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 14px; border: 2px solid {{profRemainColor}}; color: {{profRemainColor}}; background: #FBF8F2"><span style="font-size: 14px">剩餘</span><strong style="font-family: 'Cormorant Garamond', serif; font-size: 30px; line-height: 1">{{profRemaining}}</strong><span style="font-size: 14px">堂</span><span style="font-size: 12px; color: #6E5A55">{{profSharedText}}</span></span>
+        <sc-if value="{{profRemainLow}}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 13px; color: #8A1C1C">{{profRemainMsg}}</span>
+        </sc-if>
       </sc-if>
       <button onClick="{{toggleCheckin}}" style="min-height: 36px; padding: 0 14px; border: 1px solid {{wine}}; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; cursor: pointer">上課簽到</button>
       <button onClick="{{goRecord}}" style="min-height: 36px; padding: 0 12px; border: 0; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer">看我的訓練與紀錄</button>
@@ -1666,7 +1669,7 @@ class Component extends DCLogic {
       checkinBusy: !!st.checkinBusy, checkinMsg: st.checkinMsg || '', hasCheckinMsg: !!st.checkinMsg,
       checkinMsgColor: st.checkinErr ? '#8A1C1C' : wine,
       checkinCanType: profReady,
-      profCredits: !!prof.hasCredits, profRemaining: String(prof.remaining || 0), profRemainLow: !!prof.hasCredits && (prof.remaining || 0) <= 2,
+      profCredits: !!prof.hasCredits, profRemaining: String(prof.remaining || 0), profRemainLow: !!prof.hasCredits && (prof.remaining || 0) <= 2, profRemainColor: (prof.hasCredits && (prof.remaining || 0) <= 2) ? '#8A1C1C' : wine, profRemainMsg: (prof.remaining || 0) <= 0 ? '堂數已用完，請跟教練續課' : '快用完了，記得跟教練續課',
       attendCount: String(prof.attendCount || 0),
       profShared: (prof.sharedWith || []).length > 0, profSharedText: (prof.sharedWith || []).length ? '與 ' + prof.sharedWith.join('、') + ' 共用' : '',
       attendList: (prof.attendance || []).map(function (a) { return { date: fmtDate(a.at), title: a.title || '上課' }; }),
