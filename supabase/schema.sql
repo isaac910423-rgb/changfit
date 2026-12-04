@@ -312,3 +312,146 @@ grant execute on function public.coach_checkin(uuid, uuid) to authenticated;
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on table public.students, public.plans, public.assessments, public.class_sessions, public.attendance, public.session_ledger to authenticated;
 grant select on table public.coach_emails to authenticated;
+alter table public.students add column if not exists pool_id uuid;
+alter table public.session_ledger add column if not exists pool_id uuid;
+update public.session_ledger set pool_id = student_id where pool_id is null;
+create index if not exists ledger_pool_idx on public.session_ledger(pool_id);
+
+create or replace function public._pool(p_student uuid) returns uuid
+language sql stable security definer set search_path = public as $$
+  select coalesce(pool_id, id) from public.students where id = p_student;
+$$;
+
+create or replace function public._ledger_pool() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.pool_id is null then new.pool_id := public._pool(new.student_id); end if;
+  return new;
+end $$;
+drop trigger if exists ledger_pool_trg on public.session_ledger;
+create trigger ledger_pool_trg before insert on public.session_ledger for each row execute function public._ledger_pool();
+
+create or replace function public._remaining(p_student uuid) returns int
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(delta), 0)::int from public.session_ledger where pool_id = public._pool(p_student);
+$$;
+
+create or replace function public._has_credits(p_student uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.session_ledger where pool_id = public._pool(p_student));
+$$;
+
+create or replace function public.student_open(p_token text, p_pin text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare chk jsonb; sid uuid; out jsonb;
+begin
+  chk := public._student_check(p_token, p_pin);
+  if chk ? 'error' then return chk; end if;
+  sid := (chk->>'id')::uuid;
+  select jsonb_build_object(
+    'name', s.name,
+    'consented', s.consent_at is not null,
+    'plan', (select jsonb_build_object('items', p.items, 'note', p.note, 'updated_at', p.updated_at) from public.plans p where p.student_id = s.id),
+    'assessments', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'created_at', a.created_at, 'data', a.data) order by a.created_at desc)
+                             from (select * from public.assessments where student_id = s.id order by created_at desc limit 20) a), '[]'::jsonb),
+    'remaining', public._remaining(s.id),
+    'has_credits', public._has_credits(s.id),
+    'shared_with', coalesce((select jsonb_agg(o.name order by o.name) from public.students o
+                             where o.id <> s.id and coalesce(o.pool_id, o.id) = public._pool(s.id)), '[]'::jsonb),
+    'attendance', coalesce((select jsonb_agg(jsonb_build_object('at', x.created_at, 'title', x.title) order by x.created_at desc)
+                            from (select a.created_at, coalesce(c.title, '上課') as title from public.attendance a
+                                  left join public.class_sessions c on c.id = a.session_id
+                                  where a.student_id = s.id order by a.created_at desc limit 30) x), '[]'::jsonb),
+    'attend_count', (select count(*) from public.attendance where student_id = s.id)
+  ) into out from public.students s where s.id = sid;
+  return out;
+end $$;
+
+create or replace function public.student_checkin(p_token text, p_pin text, p_code text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare chk jsonb; sid uuid; ses public.class_sessions; s public.students; aid uuid;
+begin
+  chk := public._student_check(p_token, p_pin);
+  if chk ? 'error' then return chk; end if;
+  sid := (chk->>'id')::uuid;
+  select * into s from public.students where id = sid;
+  if s.consent_at is null then return jsonb_build_object('error', 'no_consent'); end if;
+  if s.code_fail_at is not null and s.code_fail_at > now() - interval '1 hour' and s.code_fails >= 8 then
+    return jsonb_build_object('error', 'too_many_codes');
+  end if;
+  select * into ses from public.class_sessions
+    where code = trim(coalesce(p_code, '')) and not closed and expires_at > now() order by starts_at desc limit 1;
+  if ses.id is null then
+    update public.students set
+      code_fails = case when code_fail_at is null or code_fail_at < now() - interval '1 hour' then 1 else code_fails + 1 end,
+      code_fail_at = case when code_fail_at is null or code_fail_at < now() - interval '1 hour' then now() else code_fail_at end
+      where id = sid;
+    return jsonb_build_object('error', 'bad_code');
+  end if;
+  update public.students set code_fails = 0, code_fail_at = null where id = sid;
+  if exists (select 1 from public.attendance where student_id = sid and session_id = ses.id) then
+    return jsonb_build_object('ok', true, 'already', true, 'title', ses.title, 'remaining', public._remaining(sid), 'has_credits', public._has_credits(sid));
+  end if;
+  insert into public.attendance (student_id, session_id, method) values (sid, ses.id, 'code') returning id into aid;
+  if public._has_credits(sid) then
+    insert into public.session_ledger (student_id, delta, kind, attendance_id, note) values (sid, -1, 'checkin', aid, ses.title);
+  end if;
+  return jsonb_build_object('ok', true, 'title', ses.title, 'remaining', public._remaining(sid), 'has_credits', public._has_credits(sid));
+end $$;
+
+create or replace function public.coach_checkin(p_student uuid, p_session uuid default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare aid uuid; t text;
+begin
+  if not public.is_coach() then raise exception 'not_coach'; end if;
+  if p_session is not null and exists (select 1 from public.attendance where student_id = p_student and session_id = p_session) then
+    return jsonb_build_object('ok', true, 'already', true, 'remaining', public._remaining(p_student));
+  end if;
+  insert into public.attendance (student_id, session_id, method) values (p_student, p_session, 'coach') returning id into aid;
+  select title into t from public.class_sessions where id = p_session;
+  if public._has_credits(p_student) then
+    insert into public.session_ledger (student_id, delta, kind, attendance_id, note) values (p_student, -1, 'checkin', aid, coalesce(t, '教練簽到'));
+  end if;
+  return jsonb_build_object('ok', true, 'remaining', public._remaining(p_student));
+end $$;
+
+create or replace function public.coach_share_pool(p_student uuid, p_with uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a_pool uuid; b_pool uuid;
+begin
+  if not public.is_coach() then raise exception 'not_coach'; end if;
+  if p_student = p_with then raise exception 'same_student'; end if;
+  a_pool := public._pool(p_student); b_pool := public._pool(p_with);
+  if a_pool is null or b_pool is null then raise exception 'not_found'; end if;
+  if a_pool <> b_pool then
+    update public.students set pool_id = b_pool where coalesce(pool_id, id) = a_pool;
+    update public.session_ledger set pool_id = b_pool where pool_id = a_pool;
+  end if;
+  update public.students set pool_id = b_pool where id = p_with;
+  return jsonb_build_object('ok', true, 'remaining', public._remaining(p_student));
+end $$;
+
+create or replace function public.coach_unshare_pool(p_student uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare p uuid; np uuid;
+begin
+  if not public.is_coach() then raise exception 'not_coach'; end if;
+  p := public._pool(p_student);
+  if p = p_student and exists (select 1 from public.students where pool_id = p_student and id <> p_student) then
+    np := gen_random_uuid();
+    update public.students set pool_id = np where pool_id = p_student and id <> p_student;
+    update public.session_ledger set pool_id = np where pool_id = p_student;
+  end if;
+  update public.students set pool_id = null where id = p_student;
+  return jsonb_build_object('ok', true, 'remaining', public._remaining(p_student));
+end $$;
+
+revoke all on function public._pool(uuid) from public, anon, authenticated;
+revoke all on function public._remaining(uuid) from public, anon, authenticated;
+revoke all on function public._has_credits(uuid) from public, anon, authenticated;
+revoke execute on function public.coach_share_pool(uuid, uuid) from public, anon;
+revoke execute on function public.coach_unshare_pool(uuid) from public, anon;
+grant execute on function public.coach_share_pool(uuid, uuid) to authenticated;
+grant execute on function public.coach_unshare_pool(uuid) to authenticated;
+grant execute on function public.student_checkin(text, text, text) to anon, authenticated;
+grant execute on function public.student_open(text, text) to anon, authenticated;

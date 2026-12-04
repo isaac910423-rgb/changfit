@@ -57,7 +57,7 @@
 </head>
 <body>
 <header>
-  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/03-E</small></span>
+  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/04-A</small></span>
   <span class="row" style="gap:12px"><a class="btn small ghost" href="./" style="min-height:36px">回到網站首頁</a><span id="who" class="muted"></span></span>
 </header>
 <main id="app"><p class="muted">載入中…</p></main>
@@ -114,14 +114,16 @@
 
   // ---------- 主畫面 ----------
   async function loadStudents() {
-    var r = await sb.from('students').select('id,name,note,created_at,consent_at').order('created_at', { ascending: false });
+    var r = await sb.from('students').select('id,name,note,created_at,consent_at,pool_id').order('created_at', { ascending: false });
     S.students = r.data || [];
     var a = await sb.from('assessments').select('student_id,created_at').order('created_at', { ascending: false });
     var last = {}; (a.data || []).forEach(function (x) { if (!last[x.student_id]) last[x.student_id] = x.created_at; });
     S.students.forEach(function (s) { s.last = last[s.id] || null; });
-    var l = await sb.from('session_ledger').select('student_id,delta');
-    var rem = {}, has = {}; (l.data || []).forEach(function (x) { rem[x.student_id] = (rem[x.student_id] || 0) + x.delta; has[x.student_id] = true; });
-    S.students.forEach(function (s) { s.remaining = rem[s.id] || 0; s.hasCredits = !!has[s.id]; });
+    // 堂數以「堂數帳戶」計算：共用課程的學員指向同一個帳戶（pool）
+    var l = await sb.from('session_ledger').select('pool_id,student_id,delta');
+    var rem = {}, has = {}; (l.data || []).forEach(function (x) { var k = x.pool_id || x.student_id; rem[k] = (rem[k] || 0) + x.delta; has[k] = true; });
+    S.students.forEach(function (s) { s.pool = s.pool_id || s.id; s.remaining = rem[s.pool] || 0; s.hasCredits = !!has[s.pool]; });
+    S.students.forEach(function (s) { s.partners = S.students.filter(function (o) { return o.id !== s.id && o.pool === s.pool; }); });
     await loadSessions();
   }
   async function loadSessions() {
@@ -147,7 +149,8 @@
     var ses = {}; var ids = S.att.map(function (x) { return x.session_id; }).filter(Boolean);
     if (ids.length) { var cs = await sb.from('class_sessions').select('id,title').in('id', ids); (cs.data || []).forEach(function (x) { ses[x.id] = x.title; }); }
     S.att.forEach(function (x) { x.title = ses[x.session_id] || (x.method === 'coach' ? '教練幫忙簽到' : '上課'); });
-    var lg = await sb.from('session_ledger').select('*').eq('student_id', id).order('created_at', { ascending: false });
+    var me = S.students.filter(function (x) { return x.id === id; })[0];
+    var lg = await sb.from('session_ledger').select('*').eq('pool_id', me ? me.pool : id).order('created_at', { ascending: false });
     S.ledger = lg.data || [];
     render();
   }
@@ -156,7 +159,7 @@
   function render() {
     var list = S.students.map(function (s) {
       return '<button class="student' + (s.id === S.sel ? ' on' : '') + '" data-id="' + s.id + '"><span>' + esc(s.name) +
-        (s.consent_at ? '' : ' <small>（還沒打開過）</small>') + '</span><small>' + (s.hasCredits ? '剩 ' + s.remaining + ' 堂・' : '') + (s.last ? '最近評估 ' + fmt(s.last).split(' ')[0] : '尚無評估') + '</small></button>';
+        (s.consent_at ? '' : ' <small>（還沒打開過）</small>') + '</span><small>' + (s.hasCredits ? '剩 ' + s.remaining + ' 堂' + (s.partners.length ? '（共用）' : '') + '・' : '') + (s.last ? '最近評估 ' + fmt(s.last).split(' ')[0] : '尚無評估') + '</small></button>';
     }).join('') || '<p class="muted">還沒有學員。</p>';
     var side = '<div class="side"><div class="card" style="display:flex;flex-direction:column;gap:10px">' +
       '<h2 style="font-size:19px">新增學員</h2>' +
@@ -236,20 +239,31 @@
   }
   function creditCard(st) {
     var buys = S.ledger.filter(function (x) { return x.kind !== 'checkin'; }).map(function (x) {
-      return '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>' + fmt(x.created_at).split(' ')[0] + '　' + (x.delta > 0 ? '+' : '') + x.delta + ' 堂</span><span class="muted">' + esc(x.note || '') + '</span></div>';
+      return '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>' + fmt(x.created_at).split(' ')[0] + '　' + (x.delta > 0 ? '+' : '') + x.delta + ' 堂' + (st.partners.length ? '（' + esc(nameOf(x.student_id)) + '）' : '') + '</span><span class="muted">' + esc(x.note || '') + '</span></div>';
     }).join('');
+    var used = st.partners.length ? S.ledger.filter(function (x) { return x.kind === 'checkin'; }).map(function (x) {
+      return '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>' + fmt(x.created_at) + '　' + esc(nameOf(x.student_id)) + ' 上課 −1</span><span class="muted">' + esc(x.note || '') + '</span></div>';
+    }).join('') : '';
+    var others = S.students.filter(function (o) { return o.id !== st.id && o.pool !== st.pool; });
+    var share = st.partners.length
+      ? '<div class="row" style="padding:10px 12px;background:var(--sand)"><span><strong>共用課程：</strong>與 ' + st.partners.map(function (p) { return esc(p.name); }).join('、') + ' 共用堂數，任何一人上課都從這裡扣。</span><button class="small ghost" id="unshare">取消共用</button></div>'
+      : (others.length ? '<div class="row" style="align-items:flex-end"><div style="flex:1 1 200px"><label for="sw">和其他學員共用課程（堂數一起算）</label><select id="sw"><option value="">選一位學員</option>' +
+          others.map(function (o) { return '<option value="' + o.id + '">' + esc(o.name) + (o.hasCredits ? '（剩 ' + o.remaining + ' 堂）' : '') + '</option>'; }).join('') +
+          '</select></div><button class="ghost" id="share">設為共用課程</button></div>' : '');
     var att = S.att.map(function (x) {
       return '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>' + fmt(x.created_at) + '　' + esc(x.title) + (x.method === 'coach' ? '（教練簽）' : '') + '</span>' +
         '<button class="small danger" data-del-att="' + x.id + '">刪除（退回堂數）</button></div>';
     }).join('') || '<p class="muted" style="margin:0">還沒有上課紀錄。</p>';
     var open = S.sessions[0];
     return '<div class="card" style="display:flex;flex-direction:column;gap:12px"><h2 style="font-size:20px">堂數與出席</h2>' +
-      '<div class="row" style="gap:28px"><div><span class="muted">剩餘堂數</span><div class="big">' + (st.hasCredits ? st.remaining : '—') + '</div>' + (st.hasCredits ? '' : '<span class="muted">還沒加過堂數：簽到只記出席、不扣堂</span>') + '</div>' +
+      share +
+      '<div class="row" style="gap:28px"><div><span class="muted">剩餘堂數' + (st.partners.length ? '（共用）' : '') + '</span><div class="big">' + (st.hasCredits ? st.remaining : '—') + '</div>' + (st.hasCredits ? '' : '<span class="muted">還沒加過堂數：簽到只記出席、不扣堂</span>') + '</div>' +
       '<div><span class="muted">累計上課</span><div class="big" style="color:var(--ink)">' + S.att.length + '</div></div></div>' +
       '<div class="row" style="align-items:flex-end"><div style="flex:0 1 120px"><label for="cd">加堂數</label><input id="cd" type="number" value="10" step="1"></div>' +
       '<div style="flex:1 1 200px"><label for="cn">備註</label><input id="cn" placeholder="例如：12/3 買 10 堂"></div><button id="addCredit" class="ghost">加入（輸入負數可扣除）</button></div>' +
       '<div class="row"><button id="coachCheck">' + (open ? '幫他簽到「' + esc(open.title) + '」' : '幫他簽到一堂（沒有開課）') + '</button></div>' +
       (buys ? '<details><summary>買課紀錄</summary>' + buys + '</details>' : '') +
+      (used ? '<details><summary>共用堂數的使用紀錄</summary>' + used + '</details>' : '') +
       '<details' + (S.att.length ? ' open' : '') + '><summary>出席紀錄（' + S.att.length + '）</summary>' + att + '</details></div>';
   }
   function shareText(name, n) { return name + ' 你好，這是你的 chang.fit 私人檔案連結：\n' + linkOf(n.token) + '\n密碼：' + n.pin + '\n請不要轉傳給別人。'; }
@@ -325,6 +339,22 @@
       if (r.error) return flash('失敗：' + r.error.message, true);
       await loadStudents(); await selectStudent(st.id);
     };
+    var shb = document.getElementById('share');
+    if (shb) shb.onclick = async function () {
+      var w = document.getElementById('sw').value; if (!w) return flash('請先選一位學員', true);
+      var other = S.students.filter(function (o) { return o.id === w; })[0];
+      if (!confirm(st.name + ' 和 ' + other.name + ' 設為共用課程後，兩人的剩餘堂數會合併成一份（' + st.remaining + ' + ' + other.remaining + ' = ' + (st.remaining + other.remaining) + ' 堂），之後誰上課都從這份扣。確定嗎？')) return;
+      var r = await sb.rpc('coach_share_pool', { p_student: st.id, p_with: w });
+      if (r.error) return flash('設定失敗：' + r.error.message, true);
+      await loadStudents(); await selectStudent(st.id); flash(st.name + ' 和 ' + other.name + ' 已經共用課程，剩 ' + r.data.remaining + ' 堂');
+    };
+    var ush = document.getElementById('unshare');
+    if (ush) ush.onclick = async function () {
+      if (!confirm('取消後，' + st.name + ' 會變成自己的堂數（從 0 開始），目前剩下的堂數留給其他共用的學員。確定嗎？')) return;
+      var r = await sb.rpc('coach_unshare_pool', { p_student: st.id });
+      if (r.error) return flash('取消失敗：' + r.error.message, true);
+      await loadStudents(); await selectStudent(st.id); flash('已取消共用');
+    };
     document.getElementById('coachCheck').onclick = async function () {
       var open = S.sessions[0];
       var r = await sb.rpc('coach_checkin', { p_student: st.id, p_session: open ? open.id : null });
@@ -383,6 +413,8 @@
       var q = await sb.from(checks[i][0]).select('*').limit(1);
       if (q.error) missing.push(checks[i][1] + '（' + [q.error.code, q.error.message].filter(Boolean).join(' ') + '）');
     }
+    var pc = await sb.from('students').select('pool_id').limit(1);
+    if (pc.error && !missing.length) missing.push('共用課程欄位 pool_id（' + [pc.error.code, pc.error.message].filter(Boolean).join(' ') + '）：請執行 12/04 的資料庫更新');
     if (missing.length) {
       app.innerHTML = '<div class="card" style="max-width:620px;margin:30px auto;display:flex;flex-direction:column;gap:10px"><h1 style="font-size:22px">資料庫設定還沒完成</h1>' +
         '<p style="margin:0">Supabase 裡少了下面這些表格，所以按鈕不會有反應。請到 SQL Editor 把整份資料庫設定重新貼上並按 Run（重複執行沒關係）。</p>' +

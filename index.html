@@ -970,6 +970,9 @@ body{margin:0;background:#F3EDE3}
             <sc-if value="{{profCredits}}" hint-placeholder-val="{{ true }}">
               <div style="flex: 1 1 140px; padding: 16px 18px; background: #FBF8F2; border: 1px solid rgba(42,26,28,0.12); display: flex; flex-direction: column">
                 <span style="font-size: 13px; color: #6E5A55">剩餘堂數</span>
+                <sc-if value="{{profShared}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 12px; color: #6E5A55">{{profSharedText}}</span>
+                </sc-if>
                 <span style="font-family: 'Cormorant Garamond', serif; font-size: 40px; font-weight: 600; line-height: 1.1; color: {{wine}}">{{profRemaining}}</span>
                 <sc-if value="{{profRemainLow}}" hint-placeholder-val="{{ false }}">
                   <span style="font-size: 13px; color: #8A1C1C">快用完了，記得跟教練續課</span>
@@ -1154,7 +1157,7 @@ class Component extends DCLogic {
         return;
       }
       self.setState({ prof: { status: d.consented ? 'ready' : 'consent', pin: pin, name: d.name, plan: d.plan || {}, assessments: d.assessments || [],
-        remaining: d.remaining || 0, hasCredits: !!d.has_credits, attendance: d.attendance || [], attendCount: d.attend_count || 0 }, pinVal: '' });
+        remaining: d.remaining || 0, hasCredits: !!d.has_credits, sharedWith: d.shared_with || [], attendance: d.attendance || [], attendCount: d.attend_count || 0 }, pinVal: '' });
       if (d.consented) { self.pendingCheckin(); }
     });
   }
@@ -1665,6 +1668,7 @@ class Component extends DCLogic {
       checkinCanType: profReady,
       profCredits: !!prof.hasCredits, profRemaining: String(prof.remaining || 0), profRemainLow: !!prof.hasCredits && (prof.remaining || 0) <= 2,
       attendCount: String(prof.attendCount || 0),
+      profShared: (prof.sharedWith || []).length > 0, profSharedText: (prof.sharedWith || []).length ? '與 ' + prof.sharedWith.join('、') + ' 共用' : '',
       attendList: (prof.attendance || []).map(function (a) { return { date: fmtDate(a.at), title: a.title || '上課' }; }),
       hasAttend: (prof.attendance || []).length > 0, noAttend: (prof.attendance || []).length === 0,
       forgetDevice: function () { if (cloud) { cloud.forget(); } self.setState({ prof: { status: 'none' }, saving: null }); },
