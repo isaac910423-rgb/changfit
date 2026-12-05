@@ -59,7 +59,7 @@
 </head>
 <body>
 <header>
-  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/04-B</small></span>
+  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/05-A</small></span>
   <span class="row" style="gap:12px"><a class="btn small ghost" href="./" style="min-height:36px">回到網站首頁</a><span id="who" class="muted"></span></span>
 </header>
 <main id="app"><p class="muted">載入中…</p></main>
@@ -132,6 +132,9 @@
     var r = await sb.from('class_sessions').select('*').eq('closed', false).gt('expires_at', new Date().toISOString()).order('starts_at', { ascending: false });
     S.sessions = r.data || [];
     S.sesAtt = {};
+    var t0 = new Date(Date.now() + 8 * 3600e3); t0 = new Date(Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth(), t0.getUTCDate()) - 8 * 3600e3);
+    var td = await sb.from('attendance').select('id,student_id,method,created_at').gte('created_at', t0.toISOString()).order('created_at');
+    S.today = td.data || [];
     if (S.sessions.length) {
       var a = await sb.from('attendance').select('id,student_id,session_id,method,created_at').in('session_id', S.sessions.map(function (x) { return x.id; })).order('created_at');
       (a.data || []).forEach(function (x) { (S.sesAtt[x.session_id] = S.sesAtt[x.session_id] || []).push(x); });
@@ -166,7 +169,12 @@
       return '<button class="student' + (s.id === S.sel ? ' on' : '') + '" data-id="' + s.id + '"><span>' + esc(s.name) +
         (s.consent_at ? '' : ' <small>（還沒打開過）</small>') + '</span><small>' + (s.hasCredits ? '剩 ' + s.remaining + ' 堂' + (s.partners.length ? '（共用）' : '') + '・' : '') + (s.last ? '最近評估 ' + fmt(s.last).split(' ')[0] : '尚無評估') + '</small></button>';
     }).join('') || '<p class="muted">還沒有學員。</p>';
-    var side = '<div class="side"><div class="card" style="display:flex;flex-direction:column;gap:10px">' +
+    var todayList = (S.today || []).map(function (x) {
+      var d = new Date(x.created_at);
+      return '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span>' + esc(nameOf(x.student_id)) + '</span><span class="muted">' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + (x.method === 'coach' ? '・教練簽' : x.method === 'paper' ? '・紙本' : '・自己簽') + '</span></div>';
+    }).join('') || '<p class="muted" style="margin:0">今天還沒有人簽到。</p>';
+    var side = '<div class="side"><div class="card" style="display:flex;flex-direction:column;gap:6px"><h2 style="font-size:19px">今天的簽到（' + (S.today || []).length + '）</h2>' + todayList + '</div>' +
+      '<div class="card" style="display:flex;flex-direction:column;gap:10px">' +
       '<h2 style="font-size:19px">新增學員</h2>' +
       '<div><label for="nn">名字</label><input id="nn" placeholder="例如：王小明"></div>' +
       '<div><label for="no">備註（只有你看得到）</label><input id="no" placeholder="例如：右膝舊傷、想練跑步"></div>' +
