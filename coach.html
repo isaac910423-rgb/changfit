@@ -72,7 +72,7 @@
   // 動作庫（和網站的 VIDEO_LIST 對應；新增影片時這裡也要加）
   var LIB = [['side', '側棒式（肩關節）'], ['plank', '棒式'], ['deadbug', '死蟲'], ['thoracic', '側躺胸椎活動度'],
     ['bridge2', '雙腳橋式'], ['bridge1', '單腳橋式'], ['hiprot', '側躺髖內外轉'], ['quadhip', '四足跪髖內外轉'],
-    ['rollbridge', '滾筒橋式'], ['msquat', 'M字蹲'], ['hiprotcc', '閉鎖鏈髖關節旋轉'], ['splitsquat', '進階分腿蹲']];
+    ['rollbridge', '滾筒橋式'], ['msquat', 'M字蹲'], ['hiprotcc', '重心轉移＋骨盆旋轉'], ['splitsquat', '進階分腿蹲']];
   var LIBNAME = {}; LIB.forEach(function (x) { LIBNAME[x[0]] = x[1]; });
   var cfg = window.CHANGFIT_CONFIG;
   var sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
