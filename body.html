@@ -52,7 +52,9 @@
   .intro { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 0 0 8px; }
   @media (max-width: 860px) {
     .wrap { grid-template-columns: 1fr; }
-    #stage { height: 62vh; min-height: 360px; }
+    #stage { height: 46vh; min-height: 300px; position: sticky; top: 0; z-index: 5; }
+    header { padding: 8px 12px; }
+    header h1 { font-size: 17px; }
     .views button { padding: 4px 7px; font-size: 12px; }
     #caption { top: 72px; font-size: 14px; }
     .legend { font-size: 11px; gap: 8px; padding: 4px 8px; }
@@ -156,7 +158,8 @@ function makeBody(kind) {
   const skin = ghost ? new THREE.MeshBasicMaterial({ color: 0x7FB89A, transparent: true, opacity: 0.22, depthWrite: false })
                      : new THREE.MeshStandardMaterial({ color: 0xF4E3CF, roughness: .7 });
   const dark = ghost ? skin : new THREE.MeshStandardMaterial({ color: 0x6B1E2A, roughness: .7 });
-  const B = { joints: {} };
+  const B = { joints: {}, segs: {} };
+  const segMat = name => { if (ghost) return skin; const m = skin.clone(); (B.segs[name] = B.segs[name] || []).push(m); return m; };
   const cap = (r, len, mat = skin) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 14), mat); m.position.y = -len / 2; return m; };
   const g = (parent, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; };
   const joint = (parent, name, r) => {
@@ -166,14 +169,14 @@ function makeBody(kind) {
   };
   B.root = new THREE.Group(); scene.add(B.root); if (ghost) B.root.scale.setScalar(1.012);
   B.pelvis = g(B.root, 0, 0, 0);
-  const pel = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), dark); pel.scale.set(0.16, 0.09, 0.1); pel.position.y = 0.05; B.pelvis.add(pel);
+  const pel = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), ghost ? dark : (() => { const m = dark.clone(); (B.segs.pelvis = [m]); return m; })()); pel.scale.set(0.16, 0.09, 0.1); pel.position.y = 0.05; B.pelvis.add(pel);
   joint(B.pelvis, 'pelvis', 0.045); B.joints.pelvis && (B.joints.pelvis[0].position.set(0, 0.06, 0.1));
   B.lumbar = g(B.pelvis, 0, 0.1, 0);
-  const lum = cap(0.07, 0.12); lum.position.y = 0.06; B.lumbar.add(lum);
+  const lum = cap(0.07, 0.12, segMat('thoracic')); lum.position.y = 0.06; B.lumbar.add(lum);
   B.thorax = g(B.lumbar, 0, 0.14, 0);
-  const rib = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), skin); rib.scale.set(0.15, 0.2, 0.11); rib.position.y = 0.17; B.thorax.add(rib);
+  const rib = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), segMat('thoracic')); rib.scale.set(0.15, 0.2, 0.11); rib.position.y = 0.17; B.thorax.add(rib);
   const stern = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.18, 0.02), dark); stern.position.set(0, 0.2, 0.105); B.thorax.add(stern);
-  joint(B.thorax, 'thoracic', 0.04); B.joints.thoracic && B.joints.thoracic[0].position.set(0, 0.18, -0.11);
+  joint(B.thorax, 'thoracic', 0.04); joint(B.thorax, 'thoracic', 0.04); if (B.joints.thoracic) { B.joints.thoracic[0].position.set(0, 0.24, -0.11); B.joints.thoracic[1].position.set(0, 0.06, 0.1); }
   const neck = cap(0.045, 0.08); neck.position.y = 0.4; B.thorax.add(neck);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 18), skin); head.scale.set(0.9, 1.08, 1); head.position.y = 0.53; B.thorax.add(head);
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.04, 10), dark); nose.rotation.x = Math.PI / 2; nose.position.set(0, 0.53, 0.105); B.thorax.add(nose);
@@ -183,19 +186,19 @@ function makeBody(kind) {
     o.scap = g(B.thorax, s * 0.17, 0.33, 0);
     const clav = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.13, 4, 8), skin); clav.rotation.z = Math.PI / 2; clav.position.x = -s * 0.08; o.scap.add(clav);
     o.sh = g(o.scap, s * 0.03, 0, 0); joint(o.sh, 'shoulder' + S, 0.05);
-    o.hum = new THREE.Mesh(); o.sh.add(cap(0.045, 0.26));
+    o.hum = new THREE.Mesh(); o.sh.add(cap(0.045, 0.26, segMat('shoulder' + S)));
     o.elb = g(o.sh, 0, -0.3, 0); joint(o.elb, 'forearm' + S, 0.035);
-    o.elb.add(cap(0.035, 0.22));
+    o.elb.add(cap(0.035, 0.22, segMat('forearm' + S)));
     o.wr = g(o.elb, 0, -0.26, 0);
     const palm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.09), skin); palm.position.y = -0.07; o.wr.add(palm);
     const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.04, 4, 8), dark); thumb.position.set(0, -0.04, 0.05); thumb.rotation.x = 0.6; o.wr.add(thumb);
     const pm = new THREE.Mesh(new THREE.CircleGeometry(0.025, 12), ghost ? skin : new THREE.MeshStandardMaterial({ color: 0xC97B6B, side: THREE.DoubleSide })); pm.position.set(-s * 0.014, -0.065, 0); pm.rotation.y = -s * Math.PI / 2; o.wr.add(pm);
     o.hip = g(B.pelvis, s * 0.09, 0, 0); joint(o.hip, 'hip' + S, 0.05);
-    o.hip.add(cap(0.06, 0.38));
+    o.hip.add(cap(0.06, 0.38, segMat('hip' + S)));
     o.knee = g(o.hip, 0, -0.44, 0); joint(o.knee, 'knee' + S, 0.045);
-    o.knee.add(cap(0.045, 0.37));
+    o.knee.add(cap(0.045, 0.37, segMat('knee' + S)));
     o.ank = g(o.knee, 0, -0.43, 0); joint(o.ank, 'ankle' + S, 0.035);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.05, 0.24), skin); foot.position.set(0, -0.035, 0.07); o.ank.add(foot);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.05, 0.24), segMat('ankle' + S)); foot.position.set(0, -0.035, 0.07); o.ank.add(foot);
     const toe = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.052, 0.02), dark); toe.position.set(0, -0.035, 0.19); o.ank.add(toe);
   });
   return B;
@@ -321,6 +324,14 @@ function startTest(rid, idx, side) {
   const cap = document.getElementById('caption');
   cap.innerHTML = `${t.name}${t.one ? '（' + SIDE_NAME[anim.side] + '側）' : ''}<small>${testNote(rid, t, model)}</small>`;
 }
+const KEYTEST = { thoracic: { rot_r: 0, rot_l: 0, b_rot: 0, side_r: 1, side_l: 1, b_side: 1, flex: 2, ext: 2 },
+  pelvis: { rot_r: 0, rot_l: 0, b_rot: 0, ant: 1, post: 1, b_tilt: 1, shift_r: 2, shift_l: 2, b_shift: 2 },
+  shoulder: { flex: 0, abd: 1, ext: 2, ir: 3, er: 3, b_rot: 3, b_prot: 0 }, forearm: { pro: 0, sup: 0 },
+  hip: { flex: 0, ext: 1, abd: 2, add: 2, ir: 3, er: 3, b_rot: 3 }, knee: { flex: 0, ext: 0, b_valgus: 0 }, ankle: { df: 0, pf: 0, inv: 1, ev: 1, b_arch: 1 } };
+function playFor(rid, side, k) {
+  const i = (KEYTEST[rid] || {})[k]; if (i == null) return;
+  const t = TESTS[rid][i]; startTest(rid, i, t.one ? (side || 'R') : undefined);
+}
 function stopTest() { anim = null; document.getElementById('caption').innerHTML = ''; }
 const ease = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
 function framePose(m) {
@@ -336,7 +347,8 @@ function framePose(m) {
   return lerpPose(rest, end, k);
 }
 function paintJoints() {
-  const set = (name, st) => (body.joints[name] || []).forEach(s => s.material.color.setHex(COL[st]));
+  const TINT = { ok: 0xF4E3CF, warn: 0xF2C66B, bad: 0xE07A6E }, PT = { ok: 0x6B1E2A, warn: 0xB07A1E, bad: 0xC0303A };
+  const set = (name, st) => { (body.joints[name] || []).forEach(s => s.material.color.setHex(COL[st])); (body.segs[name] || []).forEach(m => m.color.setHex(name === 'pelvis' ? PT[st] : TINT[st])); };
   set('thoracic', statusOf(model, 'thoracic')); set('pelvis', statusOf(model, 'pelvis'));
   ['R', 'L'].forEach(S => { ['shoulder', 'forearm', 'hip', 'knee', 'ankle'].forEach(r => set(r + S, statusOf(model, r, S))); });
 }
@@ -400,7 +412,7 @@ function renderPane() {
       }).join('');
       return `<div class="region"><h3>${r.name}<button data-reset="${r.id}" style="font-size:12px;padding:3px 8px">恢復正常</button></h3>${r.sided ? '<div class="side-h">右側</div>' + ed('R') + '<div class="side-h">左側</div>' + ed('L') : ed()}<div class="side-h">卡住的位置／備註（學員看得到）</div><textarea data-note="${r.id}" placeholder="例如：右轉到 30° 左右胸椎中段卡住">${esc(model.regions[r.id].note)}</textarea></div>`;
     }).join('');
-    const setv = (id, v) => { const [rid, side, k] = id.split('.'); const reg = model.regions[rid]; (side ? reg[side] : reg)[k] = Number(v) || 0; dirty = true; msg('有尚未儲存的修改'); paintJoints(); if (anim) startTest(anim.rid, TESTS[anim.rid].indexOf(anim.t), anim.side); };
+    const setv = (id, v) => { const [rid, side, k] = id.split('.'); const reg = model.regions[rid]; (side ? reg[side] : reg)[k] = Number(v) || 0; dirty = true; msg('有尚未儲存的修改'); paintJoints(); playFor(rid, side, k); };
     pane.querySelectorAll('[data-e]').forEach(i => i.oninput = () => { setv(i.dataset.e, i.value); pane.querySelector(`[data-n="${i.dataset.e}"]`).value = i.value; });
     pane.querySelectorAll('[data-n]').forEach(i => i.oninput = () => { setv(i.dataset.n, i.value); pane.querySelector(`[data-e="${i.dataset.n}"]`).value = i.value; });
     pane.querySelectorAll('[data-note]').forEach(t => t.oninput = () => { model.regions[t.dataset.note].note = t.value; dirty = true; msg('有尚未儲存的修改'); });
