@@ -59,7 +59,7 @@
 </head>
 <body>
 <header>
-  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/05-A</small></span>
+  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/23-A</small></span>
   <span class="row" style="gap:12px"><a class="btn small ghost" href="./" style="min-height:36px">回到網站首頁</a><span id="who" class="muted"></span></span>
 </header>
 <main id="app"><p class="muted">載入中…</p></main>
@@ -159,6 +159,8 @@
     var lg = await sb.from('session_ledger').select('*').eq('pool_id', me ? me.pool : id).order('created_at', { ascending: false });
     S.ledger = lg.data || [];
     var gl = await sb.from('session_logs').select('*').eq('student_id', id).order('log_date', { ascending: false }).order('created_at', { ascending: false });
+    var bmr = await sb.from('students').select('body_model').eq('id', id).single();
+    S.bodyErr = !!bmr.error; S.body = bmr.error ? null : bmr.data.body_model;
     S.logs = gl.error ? null : (gl.data || []); S.draft = null; S.draftLocked = true; S.editId = null;
     render();
   }
@@ -220,7 +222,7 @@
         '<div class="row" style="align-items:flex-end"><div style="flex:1 1 160px"><label for="en">名字</label><input id="en" value="' + esc(st.name) + '"></div>' +
         '<div style="flex:2 1 220px"><label for="eno">備註（只有你看得到）</label><input id="eno" value="' + esc(st.note || '') + '"></div><button id="saveInfo" class="ghost">儲存</button></div>' +
         '<div class="row"><button id="reset" class="ghost">重新產生連結和密碼</button><button id="delStu" class="danger">刪除這位學員</button></div></div>' +
-        creditCard(st) + logCard(st) +
+        creditCard(st) + bodyCard(st) + logCard(st) +
         '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2 style="font-size:20px">訓練菜單</h2><span class="muted">' + (S.plan.updated_at ? '上次更新 ' + fmt(S.plan.updated_at) : '') + '</span></div>' +
         '<div><label for="pn">給學員的話</label><textarea id="pn" placeholder="例如：這兩週先把右側髖內轉練起來，每週 3 次。">' + esc(S.plan.note || '') + '</textarea></div>' +
         '<div id="items">' + items + '</div>' +
@@ -250,6 +252,28 @@
       '<span class="muted">或打開網站按「上課簽到」輸入</span><span class="code">' + esc(fs.code) + '</span><span class="muted">已簽到 ' + (S.sesAtt[fs.id] || []).length + ' 人</span><button class="ghost" id="exitFull">關閉全螢幕</button></div>';
     app.innerHTML = (S.msg ? '<p class="' + (S.msgErr ? 'err' : 'muted') + '">' + esc(S.msg) + '</p>' : '') + cls + '<div class="layout">' + side + detail + '</div>' + full;
     bind();
+  }
+
+  // ---------- 身體狀態模型 ----------
+  var BODY_NORMAL = {"version":1,"regions":{"thoracic":{"rot_r":45,"rot_l":45,"side_r":25,"side_l":25,"flex":35,"ext":20,"b_rot":0,"b_side":0,"note":""},"pelvis":{"rot_r":25,"rot_l":25,"ant":25,"post":30,"shift_r":50,"shift_l":50,"b_tilt":0,"b_rot":0,"b_shift":0,"note":""},"shoulder":{"R":{"flex":180,"abd":180,"ext":50,"ir":70,"er":90,"b_rot":0,"b_prot":0},"L":{"flex":180,"abd":180,"ext":50,"ir":70,"er":90,"b_rot":0,"b_prot":0},"note":""},"forearm":{"R":{"pro":80,"sup":85},"L":{"pro":80,"sup":85},"note":""},"hip":{"R":{"flex":120,"ext":20,"abd":45,"add":30,"ir":45,"er":45,"b_rot":0},"L":{"flex":120,"ext":20,"abd":45,"add":30,"ir":45,"er":45,"b_rot":0},"note":""},"knee":{"R":{"flex":145,"ext":5,"b_valgus":0},"L":{"flex":145,"ext":5,"b_valgus":0},"note":""},"ankle":{"R":{"df":20,"pf":50,"inv":25,"ev":15,"b_arch":0},"L":{"df":20,"pf":50,"inv":25,"ev":15,"b_arch":0},"note":""}}};
+  var BODY_NAMES = { thoracic: '胸椎', pelvis: '骨盆', shoulder: '肩', forearm: '前臂', hip: '髖', knee: '膝', ankle: '足踝' };
+  function bodyDiffs(bm) {
+    var out = [];
+    if (!bm || !bm.regions) return out;
+    Object.keys(BODY_NORMAL.regions).forEach(function (rid) {
+      var n = BODY_NORMAL.regions[rid], m = bm.regions[rid] || {};
+      var cmp = function (nn, mm, pre) { Object.keys(nn).forEach(function (k) { if (k === 'note' || typeof nn[k] !== 'number') return; if (mm && typeof mm[k] === 'number' && mm[k] !== nn[k]) out.push(pre + BODY_NAMES[rid]); }); };
+      if (n.R) { cmp(n.R, m.R, '右'); cmp(n.L, m.L, '左'); } else cmp(n, m, '');
+      if (m.note) out.push(BODY_NAMES[rid] + '有備註');
+    });
+    return out.filter(function (x, i, a) { return a.indexOf(x) === i; });
+  }
+  function bodyCard(st) {
+    if (S.bodyErr) return '<div class="card"><h2 style="font-size:20px">身體狀態模型</h2><p class="err" style="margin:0">請先到 Supabase 執行「身體模型」的資料庫更新（sql.html?f=5）。</p></div>';
+    var d = bodyDiffs(S.body);
+    return '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2 style="font-size:20px">身體狀態模型</h2><span class="muted">' + (S.body && S.body.updated_at ? '最後調整 ' + fmt(S.body.updated_at) : '目前是正常參數') + '</span></div>' +
+      '<p style="margin:0">' + (d.length ? '和正常不同的部位：' + esc(d.join('、')) : '全部是正常參數。測試後在模型裡調整受限的角度和站姿偏向。') + '</p>' +
+      '<div class="row"><a class="button" href="body.html?s=' + st.id + '" style="display:inline-block;padding:10px 16px;background:var(--wine);color:#fff;text-decoration:none;border-radius:4px">打開 3D 身體模型（可調整）</a></div></div>';
   }
   function creditCard(st) {
     var buys = S.ledger.filter(function (x) { return x.kind !== 'checkin'; }).map(function (x) {

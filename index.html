@@ -93,6 +93,7 @@ body{margin:0;background:#F3EDE3}
       </sc-if>
       <button onClick="{{toggleCheckin}}" style="min-height: 36px; padding: 0 14px; border: 1px solid {{wine}}; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; cursor: pointer">上課簽到</button>
       <button onClick="{{goRecord}}" style="min-height: 36px; padding: 0 12px; border: 0; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer">看我的訓練與紀錄</button>
+      <button onClick="{{goBody}}" style="min-height: 36px; padding: 0 12px; border: 0; background: transparent; color: {{wine}}; font: inherit; font-size: 14px; text-decoration: underline; cursor: pointer">我的身體模型</button>
     </div>
   </sc-if>
   <sc-if value="{{showCheckin}}" hint-placeholder-val="{{ false }}">
@@ -1181,7 +1182,7 @@ class Component extends DCLogic {
         return;
       }
       self.setState({ prof: { status: d.consented ? 'ready' : 'consent', pin: pin, name: d.name, plan: d.plan || {}, assessments: d.assessments || [],
-        remaining: d.remaining || 0, hasCredits: !!d.has_credits, sharedWith: d.shared_with || [], attendance: d.attendance || [], attendCount: d.attend_count || 0, logs: d.logs || [] }, pinVal: '' });
+        remaining: d.remaining || 0, hasCredits: !!d.has_credits, sharedWith: d.shared_with || [], attendance: d.attendance || [], attendCount: d.attend_count || 0, logs: d.logs || [], bodyModel: d.body_model || null }, pinVal: '' });
       if (d.consented) { self.pendingCheckin(); }
     });
   }
@@ -1776,7 +1777,7 @@ class Component extends DCLogic {
       prev: function () {
         if (st.step <= 0) { self.setState({ screen: 'home' }); } else { self.setState({ step: st.step - 1 }); }
       },
-      goHome: go('home'), goAssess: go('assess'), goLibrary: go('library'), goRecord: go('record'), goAbout: go('about'), goRom: go('rom'),
+      goHome: go('home'), goAssess: go('assess'), goLibrary: go('library'), goRecord: go('record'), goBody: function () { var pf = st.prof || {}; try { sessionStorage.setItem('cf_body', JSON.stringify({ name: pf.name || '', body_model: pf.bodyModel || null })); } catch (e) {} location.href = 'body.html'; }, goAbout: go('about'), goRom: go('rom'),
       previewCards: previewCards, testCards: testCards, testGroups: testGroups,
       caseFindings: caseFindings,
       bodyParts: bodyParts, bodySummary: pickedList.length ? pickedList.join('、') : '尚未選擇',

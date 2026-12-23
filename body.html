@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>身體狀態模型｜chang.fit</title>
+<meta name="theme-color" content="#6B1E2A">
+<style>
+  :root { --wine: #6B1E2A; --ink: #2A1A1C; --muted: #6E5A55; --line: rgba(42,26,28,.14); --bg: #F1ECE4; --card: #FBF8F2; --ok: #2E7D4F; --warn: #C08A1E; --bad: #A3262A; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 20px; color: var(--wine); letter-spacing: .04em; }
+  header .who { font-size: 15px; color: var(--muted); }
+  a.btn, button { font: inherit; font-size: 14px; padding: 8px 12px; border: 1px solid var(--wine); background: var(--card); color: var(--wine); cursor: pointer; text-decoration: none; border-radius: 4px; }
+  button.primary { background: var(--wine); color: #fff; }
+  button.on { background: var(--wine); color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); min-height: calc(100vh - 58px); }
+  #stage { position: relative; background: radial-gradient(ellipse at 50% 35%, #fffaf2, #e8e0d3); min-height: 420px; }
+  #stage canvas { display: block; width: 100%; height: 100%; }
+  .views { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .views button { padding: 5px 9px; font-size: 13px; }
+  .legend { position: absolute; bottom: 10px; left: 10px; right: 10px; display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); background: rgba(251,248,242,.85); padding: 6px 10px; border-radius: 4px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  #caption { position: absolute; top: 48px; left: 10px; right: 10px; font-size: 15px; font-weight: 700; color: var(--wine); text-shadow: 0 1px 0 #fff; pointer-events: none; }
+  #caption small { display: block; font-weight: 400; color: var(--ink); font-size: 13px; margin-top: 2px; }
+  aside { border-left: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; max-height: calc(100vh - 58px); }
+  .tabs { display: flex; border-bottom: 1px solid var(--line); }
+  .tabs button { flex: 1; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: transparent; padding: 12px 6px; font-size: 15px; }
+  .tabs button.on { color: var(--wine); border-bottom-color: var(--wine); background: transparent; font-weight: 700; }
+  .pane { overflow-y: auto; padding: 14px 16px 40px; flex: 1; }
+  .region { border-bottom: 1px solid var(--line); padding: 10px 0 12px; }
+  .region h3 { margin: 0 0 8px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .tag { font-size: 12px; font-weight: 400; padding: 2px 8px; border-radius: 10px; color: #fff; }
+  .tests { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tests button { font-size: 13px; padding: 6px 10px; }
+  .bar { display: grid; grid-template-columns: 7.5em 1fr 3.2em; gap: 6px; align-items: center; font-size: 13px; margin: 4px 0; }
+  .bar .track { position: relative; height: 10px; background: #ece5d9; border-radius: 5px; overflow: hidden; }
+  .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
+  .bar .norm { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); opacity: .55; }
+  .bar .val { text-align: right; font-variant-numeric: tabular-nums; }
+  .side-h { font-size: 13px; color: var(--muted); margin: 8px 0 2px; }
+  .note { font-size: 13px; background: #f4efe6; padding: 6px 8px; margin-top: 6px; white-space: pre-wrap; }
+  .ed { display: grid; grid-template-columns: 8em 1fr 4em; gap: 6px; align-items: center; font-size: 13px; margin: 5px 0; }
+  .ed input[type=range] { width: 100%; }
+  .ed input[type=number] { width: 4em; font: inherit; padding: 3px; }
+  textarea { width: 100%; font: inherit; font-size: 13px; min-height: 48px; padding: 6px; border: 1px solid var(--line); }
+  .savebar { position: sticky; bottom: 0; background: var(--card); padding: 10px 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .msg { font-size: 13px; color: var(--muted); }
+  .err { color: var(--bad); }
+  .intro { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 0 0 8px; }
+  @media (max-width: 860px) {
+    .wrap { grid-template-columns: 1fr; }
+    #stage { height: 62vh; min-height: 360px; }
+    .views button { padding: 4px 7px; font-size: 12px; }
+    #caption { top: 72px; font-size: 14px; }
+    .legend { font-size: 11px; gap: 8px; padding: 4px 8px; }
+    aside { border-left: 0; border-top: 1px solid var(--line); max-height: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>身體狀態模型</h1><div class="who" id="who">載入中…</div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" id="back" href="./">回到網站</a></div>
+</header>
+<div class="wrap">
+  <div id="stage">
+    <div class="views">
+      <button data-view="front">正面</button><button data-view="side">側面</button><button data-view="back">背面</button><button data-view="top">上面</button>
+      <button id="ghostBtn" class="on">正常範圍：顯示</button><button id="stopBtn">回到站姿</button>
+    </div>
+    <div id="caption"></div>
+    <div class="legend"><span><span class="dot" style="background:#2E7D4F"></span>正常</span><span><span class="dot" style="background:#C08A1E"></span>略受限</span><span><span class="dot" style="background:#A3262A"></span>明顯受限</span><span><span class="dot" style="background:#7FB89A;opacity:.6"></span>半透明綠＝正常人的位置</span><span>手指拖曳可旋轉、雙指縮放</span></div>
+  </div>
+  <aside>
+    <div class="tabs" id="tabs"><button data-tab="test" class="on">動作測試</button><button data-tab="rom">活動度</button><button data-tab="edit" id="editTab" style="display:none">教練調整</button></div>
+    <div class="pane" id="pane"></div>
+    <div class="savebar" id="savebar" style="display:none"><button class="primary" id="saveBtn">儲存</button><button id="resetAll">全部恢復正常</button><span class="msg" id="saveMsg"></span></div>
+  </aside>
+</div>
+
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
+<script src="config.js"></script>
+<script src="supabase-2.120.0.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------- 正常參數（成人平均，AAOS 等常模的教學簡化） ----------
+const SPEC = [
+  { id: 'thoracic', name: '胸椎', sided: false, items: [['rot_r', '向右旋轉', 45], ['rot_l', '向左旋轉', 45], ['side_r', '向右側彎', 25], ['side_l', '向左側彎', 25], ['flex', '屈曲（往前彎）', 35], ['ext', '伸展（往後仰）', 20]],
+    bias: [['b_rot', '站姿旋轉偏向', 20, '左轉', '右轉'], ['b_side', '站姿側彎偏向', 15, '向左彎', '向右彎']] },
+  { id: 'pelvis', name: '骨盆', sided: false, items: [['rot_r', '向右旋轉', 25], ['rot_l', '向左旋轉', 25], ['ant', '前傾', 25], ['post', '後傾', 30], ['shift_r', '往右橫移 mm', 50], ['shift_l', '往左橫移 mm', 50]],
+    bias: [['b_tilt', '站姿前後傾', 15, '後傾', '前傾'], ['b_rot', '站姿旋轉偏向', 15, '左轉', '右轉'], ['b_shift', '站姿橫移 mm', 40, '偏左', '偏右']] },
+  { id: 'shoulder', name: '肩關節', sided: true, items: [['flex', '屈曲（往前舉）', 180], ['abd', '外展（往側舉）', 180], ['ext', '伸展（往後）', 50], ['ir', '內旋', 70], ['er', '外旋', 90]],
+    bias: [['b_rot', '手臂旋轉偏向', 30, '外旋', '內旋'], ['b_prot', '肩胛前伸 mm', 30, '後收', '前伸']] },
+  { id: 'forearm', name: '前臂', sided: true, items: [['pro', '旋前（手心朝下）', 80], ['sup', '旋後（手心朝上）', 85]], bias: [] },
+  { id: 'hip', name: '髖關節', sided: true, items: [['flex', '屈曲', 120], ['ext', '伸展', 20], ['abd', '外展', 45], ['add', '內收', 30], ['ir', '內旋', 45], ['er', '外旋', 45]],
+    bias: [['b_rot', '腳尖方向', 30, '內八', '外八']] },
+  { id: 'knee', name: '膝關節', sided: true, items: [['flex', '屈曲', 145], ['ext', '過伸', 5]], bias: [['b_valgus', '膝蓋方向', 10, '往外（O 型）', '往內（X 型）']] },
+  { id: 'ankle', name: '足踝', sided: true, items: [['df', '背屈（腳尖往上）', 20], ['pf', '蹠屈（腳尖往下）', 50], ['inv', '內翻', 25], ['ev', '外翻', 15]], bias: [['b_arch', '足弓', 10, '偏高', '塌陷（扁平）']] },
+];
+function normalModel() {
+  const m = { version: 1, regions: {} };
+  SPEC.forEach(r => {
+    const one = {}; r.items.forEach(([k, , v]) => one[k] = v); r.bias.forEach(([k]) => one[k] = 0);
+    m.regions[r.id] = r.sided ? { R: { ...one }, L: { ...one }, note: '' } : { ...one, note: '' };
+  });
+  return m;
+}
+const NORMAL = normalModel();
+function fill(m) {
+  const out = normalModel(); if (!m || !m.regions) return out;
+  SPEC.forEach(r => {
+    const src = m.regions[r.id] || {}, dst = out.regions[r.id];
+    dst.note = src.note || '';
+    const cp = (d, s) => { Object.keys(d).forEach(k => { if (s && typeof s[k] === 'number') d[k] = s[k]; }); };
+    if (r.sided) { cp(dst.R, src.R); cp(dst.L, src.L); } else cp(dst, src);
+  });
+  return out;
+}
+function val(m, rid, side, k) { const r = m.regions[rid]; return side ? r[side][k] : r[k]; }
+function normV(rid, k) { const r = NORMAL.regions[rid]; return (r.R || r)[k]; }
+function ratio(m, rid, side, k) { const n = normV(rid, k); return n ? val(m, rid, side, k) / n : 1; }
+function statusOf(m, rid, side) {
+  const r = SPEC.find(x => x.id === rid); let worst = 1, biased = false;
+  r.items.forEach(([k]) => { worst = Math.min(worst, ratio(m, rid, side, k)); });
+  r.bias.forEach(([k]) => { if (Math.abs(val(m, rid, side, k)) > 0.01) biased = true; });
+  if (worst < 0.7) return 'bad'; if (worst < 0.9 || biased) return 'warn'; return 'ok';
+}
+const COL = { ok: 0x2E7D4F, warn: 0xC08A1E, bad: 0xA3262A };
+const CSS = { ok: '#2E7D4F', warn: '#C08A1E', bad: '#A3262A' };
+const TXT = { ok: '正常', warn: '略受限／有偏向', bad: '明顯受限' };
+
+// ---------- 3D 人體（簡化骨架人偶） ----------
+const D2R = Math.PI / 180;
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xF3EDE3);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 50);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.95, 0); controls.enableDamping = true; controls.minDistance = 1.2; controls.maxDistance = 7;
+scene.add(new THREE.HemisphereLight(0xfffaf0, 0xb9a88f, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(2, 4, 3); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshStandardMaterial({ color: 0xd8cdbd, roughness: 1 }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const stool = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.38), new THREE.MeshStandardMaterial({ color: 0x9a8a78, roughness: .9 }));
+stool.position.set(0, 0.25, -0.12); stool.visible = false; scene.add(stool);
+
+function makeBody(kind) {
+  const ghost = kind === 'ghost';
+  const skin = ghost ? new THREE.MeshBasicMaterial({ color: 0x7FB89A, transparent: true, opacity: 0.22, depthWrite: false })
+                     : new THREE.MeshStandardMaterial({ color: 0xF4E3CF, roughness: .7 });
+  const dark = ghost ? skin : new THREE.MeshStandardMaterial({ color: 0x6B1E2A, roughness: .7 });
+  const B = { joints: {} };
+  const cap = (r, len, mat = skin) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 14), mat); m.position.y = -len / 2; return m; };
+  const g = (parent, x, y, z) => { const o = new THREE.Group(); o.position.set(x, y, z); parent.add(o); return o; };
+  const joint = (parent, name, r) => {
+    if (ghost) return;
+    const s = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), new THREE.MeshStandardMaterial({ color: COL.ok, roughness: .5 }));
+    parent.add(s); (B.joints[name] = B.joints[name] || []).push(s);
+  };
+  B.root = new THREE.Group(); scene.add(B.root); if (ghost) B.root.scale.setScalar(1.012);
+  B.pelvis = g(B.root, 0, 0, 0);
+  const pel = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), dark); pel.scale.set(0.16, 0.09, 0.1); pel.position.y = 0.05; B.pelvis.add(pel);
+  joint(B.pelvis, 'pelvis', 0.045); B.joints.pelvis && (B.joints.pelvis[0].position.set(0, 0.06, 0.1));
+  B.lumbar = g(B.pelvis, 0, 0.1, 0);
+  const lum = cap(0.07, 0.12); lum.position.y = 0.06; B.lumbar.add(lum);
+  B.thorax = g(B.lumbar, 0, 0.14, 0);
+  const rib = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), skin); rib.scale.set(0.15, 0.2, 0.11); rib.position.y = 0.17; B.thorax.add(rib);
+  const stern = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.18, 0.02), dark); stern.position.set(0, 0.2, 0.105); B.thorax.add(stern);
+  joint(B.thorax, 'thoracic', 0.04); B.joints.thoracic && B.joints.thoracic[0].position.set(0, 0.18, -0.11);
+  const neck = cap(0.045, 0.08); neck.position.y = 0.4; B.thorax.add(neck);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 24, 18), skin); head.scale.set(0.9, 1.08, 1); head.position.y = 0.53; B.thorax.add(head);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.04, 10), dark); nose.rotation.x = Math.PI / 2; nose.position.set(0, 0.53, 0.105); B.thorax.add(nose);
+  B.side = {};
+  ['R', 'L'].forEach(S => {
+    const s = S === 'R' ? -1 : 1, o = {}; B.side[S] = o;
+    o.scap = g(B.thorax, s * 0.17, 0.33, 0);
+    const clav = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.13, 4, 8), skin); clav.rotation.z = Math.PI / 2; clav.position.x = -s * 0.08; o.scap.add(clav);
+    o.sh = g(o.scap, s * 0.03, 0, 0); joint(o.sh, 'shoulder' + S, 0.05);
+    o.hum = new THREE.Mesh(); o.sh.add(cap(0.045, 0.26));
+    o.elb = g(o.sh, 0, -0.3, 0); joint(o.elb, 'forearm' + S, 0.035);
+    o.elb.add(cap(0.035, 0.22));
+    o.wr = g(o.elb, 0, -0.26, 0);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.12, 0.09), skin); palm.position.y = -0.07; o.wr.add(palm);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.04, 4, 8), dark); thumb.position.set(0, -0.04, 0.05); thumb.rotation.x = 0.6; o.wr.add(thumb);
+    const pm = new THREE.Mesh(new THREE.CircleGeometry(0.025, 12), ghost ? skin : new THREE.MeshStandardMaterial({ color: 0xC97B6B, side: THREE.DoubleSide })); pm.position.set(-s * 0.014, -0.065, 0); pm.rotation.y = -s * Math.PI / 2; o.wr.add(pm);
+    o.hip = g(B.pelvis, s * 0.09, 0, 0); joint(o.hip, 'hip' + S, 0.05);
+    o.hip.add(cap(0.06, 0.38));
+    o.knee = g(o.hip, 0, -0.44, 0); joint(o.knee, 'knee' + S, 0.045);
+    o.knee.add(cap(0.045, 0.37));
+    o.ank = g(o.knee, 0, -0.43, 0); joint(o.ank, 'ankle' + S, 0.035);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.05, 0.24), skin); foot.position.set(0, -0.035, 0.07); o.ank.add(foot);
+    const toe = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.052, 0.02), dark); toe.position.set(0, -0.035, 0.19); o.ank.add(toe);
+  });
+  return B;
+}
+const body = makeBody('solid'), ghostBody = makeBody('ghost');
+
+const LEG = 0.44 + 0.43 + 0.06;
+const qx = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a);
+const qy = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a);
+const qz = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a);
+const mul = (...qs) => qs.reduce((a, b) => a.multiply(b), new THREE.Quaternion());
+
+// pose: 角度（度）。正負號：右轉、右彎、前傾、屈曲、外展、外旋(+)/內旋(-)…
+function basePose(m) {
+  const p = { seat: false, th: { rot: 0, side: 0, flex: 0 }, pel: { rot: 0, tilt: 0, shift: 0 }, S: {} };
+  if (m) {
+    const t = m.regions.thoracic, pv = m.regions.pelvis;
+    p.th.rot = t.b_rot; p.th.side = t.b_side; p.pel.rot = pv.b_rot; p.pel.tilt = pv.b_tilt; p.pel.shift = pv.b_shift;
+  }
+  ['R', 'L'].forEach(S => {
+    const sh = m ? m.regions.shoulder[S] : null, hp = m ? m.regions.hip[S] : null, kn = m ? m.regions.knee[S] : null, an = m ? m.regions.ankle[S] : null;
+    p.S[S] = { shFlex: 0, shAbd: 0, shRot: sh ? -sh.b_rot : 0, prot: sh ? sh.b_prot : 0, elbow: 8, pron: 0,
+               hipFlex: 0, hipAbd: 0, hipRot: hp ? -hp.b_rot : 0, knee: 0, valgus: kn ? kn.b_valgus : 0, df: 0, inv: an ? -an.b_arch * 0.6 : 0 };
+  });
+  return p;
+}
+function applyPose(B, p) {
+  const seatY = 0.52;
+  B.root.position.set(0, p.seat ? seatY : LEG, 0);
+  stool.visible = p.seat;
+  const shiftX = -(p.pel.shift || 0) / 1000;
+  B.pelvis.position.x = p.seat ? 0 : shiftX;
+  const pelRot = -(p.pel.rot) * D2R, pelTilt = p.pel.tilt * D2R;
+  B.pelvis.quaternion.copy(mul(qy(pelRot), qx(pelTilt)));
+  B.lumbar.quaternion.copy(mul(qy(-p.th.rot * 0.1 * D2R), qz(p.th.side * 0.3 * D2R), qx(p.th.flex * 0.35 * D2R)));
+  B.thorax.quaternion.copy(mul(qy(-p.th.rot * 0.9 * D2R - pelRot), qz(p.th.side * 0.7 * D2R), qx(p.th.flex * 0.65 * D2R - pelTilt)));
+  ['R', 'L'].forEach(S => {
+    const s = S === 'R' ? -1 : 1, o = B.side[S], q = p.S[S];
+    o.scap.position.z = (q.prot || 0) / 1000;
+    o.sh.quaternion.copy(mul(qz(s * q.shAbd * D2R), qx(-q.shFlex * D2R), qy(s * q.shRot * D2R)));
+    o.elb.quaternion.copy(qx(-q.elbow * D2R));
+    o.wr.quaternion.copy(qy(-s * q.pron * D2R));
+    // 閉鎖鏈：站姿時腳固定在地上，骨盆動作由髖關節反向抵銷
+    let cRot = 0, cTilt = 0, cAbd = 0;
+    if (!p.seat) { cRot = -pelRot; cTilt = -pelTilt; cAbd = -shiftX / LEG; }
+    o.hip.quaternion.copy(mul(qy(cRot), qz(s * q.hipAbd * D2R + cAbd), qx(-q.hipFlex * D2R + cTilt), qy(-s * q.hipRot * D2R)));
+    o.knee.quaternion.copy(mul(qz(s * q.valgus * D2R), qx(q.knee * D2R)));
+    o.ank.quaternion.copy(mul(qz(-cAbd - s * q.valgus * D2R), qx(-q.df * D2R), qz(-s * q.inv * D2R)));
+  });
+}
+
+// ---------- 動作測試 ----------
+// 每個測試：兩個端點（A、B），fn(p, m, which) 把 p 調到該端點（m＝這個人的數值）。
+const TESTS = {
+  thoracic: [
+    { name: '胸椎旋轉', view: 'top', note: m => `右轉 ${val(m, 'thoracic', 0, 'rot_r')}°／左轉 ${val(m, 'thoracic', 0, 'rot_l')}°（正常 45°）`, ends: [(p, m) => p.th.rot = val(m, 'thoracic', 0, 'rot_r'), (p, m) => p.th.rot = -val(m, 'thoracic', 0, 'rot_l')], seat: true },
+    { name: '胸椎側彎', view: 'front', note: m => `右彎 ${val(m, 'thoracic', 0, 'side_r')}°／左彎 ${val(m, 'thoracic', 0, 'side_l')}°（正常 25°）`, ends: [(p, m) => p.th.side = val(m, 'thoracic', 0, 'side_r'), (p, m) => p.th.side = -val(m, 'thoracic', 0, 'side_l')], seat: true },
+    { name: '胸椎屈曲／伸展', view: 'side', note: m => `屈曲 ${val(m, 'thoracic', 0, 'flex')}°／伸展 ${val(m, 'thoracic', 0, 'ext')}°`, ends: [(p, m) => p.th.flex = val(m, 'thoracic', 0, 'flex'), (p, m) => p.th.flex = -val(m, 'thoracic', 0, 'ext')], seat: true },
+  ],
+  pelvis: [
+    { name: '骨盆旋轉', view: 'top', note: m => `右轉 ${val(m, 'pelvis', 0, 'rot_r')}°／左轉 ${val(m, 'pelvis', 0, 'rot_l')}°（雙腳踩地）`, ends: [(p, m) => p.pel.rot = val(m, 'pelvis', 0, 'rot_r'), (p, m) => p.pel.rot = -val(m, 'pelvis', 0, 'rot_l')] },
+    { name: '骨盆前後傾', view: 'side', note: m => `前傾 ${val(m, 'pelvis', 0, 'ant')}°／後傾 ${val(m, 'pelvis', 0, 'post')}°`, ends: [(p, m) => p.pel.tilt = val(m, 'pelvis', 0, 'ant'), (p, m) => p.pel.tilt = -val(m, 'pelvis', 0, 'post')] },
+    { name: '骨盆左右橫移', view: 'front', note: m => `往右 ${val(m, 'pelvis', 0, 'shift_r')} mm／往左 ${val(m, 'pelvis', 0, 'shift_l')} mm`, ends: [(p, m) => p.pel.shift = val(m, 'pelvis', 0, 'shift_r'), (p, m) => p.pel.shift = -val(m, 'pelvis', 0, 'shift_l')] },
+  ],
+  shoulder: [
+    { name: '肩屈曲（往前舉）', view: 'side', both: 'flex', ends: [(p, m) => sides(p, (q, S) => { q.shFlex = val(m, 'shoulder', S, 'flex'); q.elbow = 0; })] },
+    { name: '肩外展（往側舉）', view: 'front', both: 'abd', ends: [(p, m) => sides(p, (q, S) => { q.shAbd = val(m, 'shoulder', S, 'abd'); q.elbow = 0; q.shRot = Math.max(q.shRot, 40); })] },
+    { name: '肩伸展（往後）', view: 'side', both: 'ext', ends: [(p, m) => sides(p, (q, S) => { q.shFlex = -val(m, 'shoulder', S, 'ext'); q.elbow = 0; })] },
+    { name: '肩內旋／外旋（外展 90°）', view: 'side', both: ['er', 'ir'], prep: p => sides(p, q => { q.shAbd = 90; q.elbow = 90; q.shRot = 0; }),
+      ends: [(p, m) => sides(p, (q, S) => { q.shAbd = 90; q.elbow = 90; q.shRot = val(m, 'shoulder', S, 'er'); }), (p, m) => sides(p, (q, S) => { q.shAbd = 90; q.elbow = 90; q.shRot = -val(m, 'shoulder', S, 'ir'); })] },
+  ],
+  forearm: [
+    { name: '前臂旋前／旋後（屈肘 90°）', view: 'front', both: ['pro', 'sup'], prep: p => sides(p, q => { q.elbow = 90; q.shRot = 0; }),
+      ends: [(p, m) => sides(p, (q, S) => { q.elbow = 90; q.shRot = 0; q.pron = val(m, 'forearm', S, 'pro'); }), (p, m) => sides(p, (q, S) => { q.elbow = 90; q.shRot = 0; q.pron = -val(m, 'forearm', S, 'sup'); })] },
+  ],
+  hip: [
+    { name: '髖屈曲（抬腿）', view: 'side', one: 'flex', ends: [(p, m, S) => { const q = p.S[S]; q.hipFlex = val(m, 'hip', S, 'flex'); q.knee = Math.min(130, q.hipFlex + 20); }] },
+    { name: '髖伸展（往後踢）', view: 'side', one: 'ext', ends: [(p, m, S) => { p.S[S].hipFlex = -val(m, 'hip', S, 'ext'); p.S[S].knee = 10; }] },
+    { name: '髖外展／內收', view: 'front', one: ['abd', 'add'], ends: [(p, m, S) => { p.S[S].hipAbd = val(m, 'hip', S, 'abd'); }, (p, m, S) => { p.S[S].hipAbd = -val(m, 'hip', S, 'add'); p.S[S].hipFlex = 12; }] },
+    { name: '髖內旋／外旋（坐姿）', view: 'front', both: ['ir', 'er'], seat: true, prep: p => sides(p, q => { q.hipFlex = 90; q.knee = 90; }),
+      ends: [(p, m) => sides(p, (q, S) => { q.hipFlex = 90; q.knee = 90; q.hipRot = val(m, 'hip', S, 'ir'); }), (p, m) => sides(p, (q, S) => { q.hipFlex = 90; q.knee = 90; q.hipRot = -val(m, 'hip', S, 'er'); })] },
+  ],
+  knee: [
+    { name: '膝屈曲（腳跟往後）', view: 'side', one: 'flex', ends: [(p, m, S) => { p.S[S].knee = val(m, 'knee', S, 'flex'); p.S[S].hipFlex = -5; }] },
+  ],
+  ankle: [
+    { name: '踝背屈／蹠屈（坐姿）', view: 'side', both: ['df', 'pf'], seat: true, prep: p => sides(p, q => { q.hipFlex = 90; q.knee = 90; }),
+      ends: [(p, m) => sides(p, (q, S) => { q.hipFlex = 90; q.knee = 90; q.df = val(m, 'ankle', S, 'df'); }), (p, m) => sides(p, (q, S) => { q.hipFlex = 90; q.knee = 90; q.df = -val(m, 'ankle', S, 'pf'); })] },
+    { name: '踝內翻／外翻（坐姿）', view: 'front', both: ['inv', 'ev'], seat: true, prep: p => sides(p, q => { q.hipFlex = 90; q.knee = 90; }),
+      ends: [(p, m) => sides(p, (q, S) => { q.hipFlex = 90; q.knee = 90; q.inv = val(m, 'ankle', S, 'inv'); }), (p, m) => sides(p, (q, S) => { q.hipFlex = 90; q.knee = 90; q.inv = -val(m, 'ankle', S, 'ev'); })] },
+  ],
+};
+function sides(p, fn) { fn(p.S.R, 'R'); fn(p.S.L, 'L'); }
+const SIDE_NAME = { R: '右', L: '左' };
+function testNote(rid, t, m) {
+  if (t.note) return t.note(m);
+  const keys = [].concat(t.both || t.one);
+  const items = SPEC.find(r => r.id === rid).items;
+  return keys.map(k => { const lab = items.find(i => i[0] === k)[1].replace(/（.*）/, ''); return `${lab} 右 ${val(m, rid, 'R', k)}°／左 ${val(m, rid, 'L', k)}°（正常 ${normV(rid, k)}°）`; }).join('　');
+}
+
+let model = fill(null), anim = null, showGhost = true;
+function lerpPose(a, b, t) {
+  const out = JSON.parse(JSON.stringify(a));
+  const walk = (o, x, y) => { Object.keys(o).forEach(k => { if (typeof o[k] === 'number') o[k] = x[k] + (y[k] - x[k]) * t; else if (o[k] && typeof o[k] === 'object') walk(o[k], x[k], y[k]); }); };
+  walk(out, a, b); out.seat = b.seat; return out;
+}
+function poseAt(m, rid, t, endIdx, side) {
+  const p = basePose(m === NORMAL ? null : m);
+  if (!t) return p;
+  p.seat = !!t.seat;
+  if (t.prep) t.prep(p);
+  if (endIdx < 0) return p;
+  const fn = t.ends[endIdx];
+  if (t.one) fn(p, m, side); else fn(p, m);
+  return p;
+}
+function startTest(rid, idx, side) {
+  const t = TESTS[rid][idx];
+  const same = anim && anim.t === t && anim.side === (side || 'R');
+  anim = { rid, t, side: side || 'R', t0: same ? anim.t0 : performance.now() };
+  if (!same && t.view) view(t.view);
+  const cap = document.getElementById('caption');
+  cap.innerHTML = `${t.name}${t.one ? '（' + SIDE_NAME[anim.side] + '側）' : ''}<small>${testNote(rid, t, model)}</small>`;
+}
+function stopTest() { anim = null; document.getElementById('caption').innerHTML = ''; }
+const ease = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+function framePose(m) {
+  if (!anim) { const p = basePose(m === NORMAL ? null : m); return p; }
+  const { rid, t, side } = anim;
+  const n = t.ends.length, seg = 1.6, hold = 0.7, per = (seg * 2 + hold * 2);
+  const total = per * n;
+  let e = ((performance.now() - anim.t0) / 1000) % total;
+  const i = Math.floor(e / per); e -= i * per;
+  const rest = poseAt(m, rid, t, -1, side), end = poseAt(m, rid, t, i, side);
+  let k;
+  if (e < seg) k = ease(e / seg); else if (e < seg + hold) k = 1; else if (e < seg * 2 + hold) k = 1 - ease((e - seg - hold) / seg); else k = 0;
+  return lerpPose(rest, end, k);
+}
+function paintJoints() {
+  const set = (name, st) => (body.joints[name] || []).forEach(s => s.material.color.setHex(COL[st]));
+  set('thoracic', statusOf(model, 'thoracic')); set('pelvis', statusOf(model, 'pelvis'));
+  ['R', 'L'].forEach(S => { ['shoulder', 'forearm', 'hip', 'knee', 'ankle'].forEach(r => set(r + S, statusOf(model, r, S))); });
+}
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+function view(v) {
+  const narrow = stage.clientWidth < 560, d = narrow ? 4.4 : 4.1, y = narrow ? 1.2 : 1.0, ty = narrow ? 1.12 : 0.88;
+  const P = { front: [0, y, d], side: [d, y, 0], back: [0, y, -d], top: [0.01, 3.8, 0.6] }[v];
+  camera.position.set(...P); controls.target.set(0, ty, 0); controls.update();
+}
+document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => view(b.dataset.view));
+document.getElementById('ghostBtn').onclick = function () { showGhost = !showGhost; this.classList.toggle('on', showGhost); this.textContent = '正常範圍：' + (showGhost ? '顯示' : '隱藏'); };
+document.getElementById('stopBtn').onclick = stopTest;
+function loop() {
+  applyPose(body, framePose(model));
+  ghostBody.root.visible = showGhost && !!anim;
+  if (showGhost && anim) applyPose(ghostBody, framePose(NORMAL));
+  controls.update(); renderer.render(scene, camera);
+  if (!window.__noLoop) requestAnimationFrame(loop);
+}
+window.__render = (ms) => { if (anim) anim.t0 = performance.now() - ms; applyPose(body, framePose(model)); ghostBody.root.visible = showGhost && !!anim; if (showGhost && anim) applyPose(ghostBody, framePose(NORMAL)); renderer.render(scene, camera); };
+
+// ---------- 右側面板 ----------
+let tab = 'test', canEdit = false, studentId = null, dirty = false;
+const pane = document.getElementById('pane');
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function tagHtml(st) { return `<span class="tag" style="background:${CSS[st]}">${TXT[st]}</span>`; }
+function regionStatus(r) { if (!r.sided) return statusOf(model, r.id); const a = statusOf(model, r.id, 'R'), b = statusOf(model, r.id, 'L'); return [a, b].includes('bad') ? 'bad' : [a, b].includes('warn') ? 'warn' : 'ok'; }
+function biasText(r, side) {
+  return r.bias.map(([k, lab, max, neg, pos]) => { const v = val(model, r.id, side, k); if (Math.abs(v) < 0.01) return ''; return `${side ? SIDE_NAME[side] + '側' : ''}${lab.replace(/ mm/, '')}：${v > 0 ? pos : neg} ${Math.abs(v)}${/mm/.test(lab) ? ' mm' : '°'}`; }).filter(Boolean);
+}
+function renderPane() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  document.getElementById('savebar').style.display = tab === 'edit' && canEdit ? 'flex' : 'none';
+  if (tab === 'test') {
+    pane.innerHTML = '<p class="intro">點一個動作，模型會做到這個人的極限，半透明綠色是正常人做到的位置。關節球的顏色代表這個部位的狀態。</p>' + SPEC.map(r => {
+      const btns = (TESTS[r.id] || []).map((t, i) => t.one ? `<button data-t="${r.id}:${i}:R">${t.name}・右</button><button data-t="${r.id}:${i}:L">${t.name}・左</button>` : `<button data-t="${r.id}:${i}">${t.name}</button>`).join('');
+      const bt = r.sided ? biasText(r, 'R').concat(biasText(r, 'L')) : biasText(r);
+      const reg = model.regions[r.id];
+      return `<div class="region"><h3>${r.name}${tagHtml(regionStatus(r))}</h3><div class="tests">${btns}</div>${bt.length ? '<div class="note">' + esc(bt.join('\n')) + '</div>' : ''}${reg.note ? '<div class="note">📝 ' + esc(reg.note) + '</div>' : ''}</div>`;
+    }).join('');
+    pane.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { const [rid, i, S] = b.dataset.t.split(':'); startTest(rid, +i, S); if (innerWidth < 860) stage.scrollIntoView({ behavior: 'smooth' }); });
+  } else if (tab === 'rom') {
+    pane.innerHTML = '<p class="intro">每一條是這個動作能做到的角度，黑線是正常人的平均。</p>' + SPEC.map(r => {
+      const rows = side => r.items.map(([k, lab, n]) => {
+        const v = val(model, r.id, side, k), rt = n ? v / n : 1, st = rt < 0.7 ? 'bad' : rt < 0.9 ? 'warn' : 'ok', mx = n * 1.3;
+        return `<div class="bar"><span>${esc(lab.replace(/ mm/, ''))}</span><div class="track"><div class="fill" style="width:${Math.min(100, v / mx * 100)}%;background:${CSS[st]}"></div><div class="norm" style="left:${n / mx * 100}%"></div></div><span class="val">${v}${/mm/.test(lab) ? 'mm' : '°'}</span></div>`;
+      }).join('');
+      return `<div class="region"><h3>${r.name}${tagHtml(regionStatus(r))}</h3>${r.sided ? '<div class="side-h">右側</div>' + rows('R') + '<div class="side-h">左側</div>' + rows('L') : rows()}</div>`;
+    }).join('');
+  } else {
+    pane.innerHTML = '<p class="intro">依測試結果調整：受限就把數值調小，站姿有偏向就拉「偏向」。改完按下方「儲存」。</p>' + SPEC.map(r => {
+      const ed = (side) => r.items.map(([k, lab, n]) => {
+        const id = `${r.id}.${side || ''}.${k}`, v = val(model, r.id, side, k);
+        return `<div class="ed"><span>${esc(lab)}</span><input type="range" min="0" max="${Math.round(n * 1.3)}" step="1" value="${v}" data-e="${id}"><input type="number" min="0" max="${Math.round(n * 1.3)}" value="${v}" data-n="${id}"></div>`;
+      }).join('') + r.bias.map(([k, lab, max, neg, pos]) => {
+        const id = `${r.id}.${side || ''}.${k}`, v = val(model, r.id, side, k);
+        return `<div class="ed"><span>${esc(lab)}<br><small style="color:#6E5A55">－${esc(neg)}／＋${esc(pos)}</small></span><input type="range" min="${-max}" max="${max}" step="1" value="${v}" data-e="${id}"><input type="number" min="${-max}" max="${max}" value="${v}" data-n="${id}"></div>`;
+      }).join('');
+      return `<div class="region"><h3>${r.name}<button data-reset="${r.id}" style="font-size:12px;padding:3px 8px">恢復正常</button></h3>${r.sided ? '<div class="side-h">右側</div>' + ed('R') + '<div class="side-h">左側</div>' + ed('L') : ed()}<div class="side-h">卡住的位置／備註（學員看得到）</div><textarea data-note="${r.id}" placeholder="例如：右轉到 30° 左右胸椎中段卡住">${esc(model.regions[r.id].note)}</textarea></div>`;
+    }).join('');
+    const setv = (id, v) => { const [rid, side, k] = id.split('.'); const reg = model.regions[rid]; (side ? reg[side] : reg)[k] = Number(v) || 0; dirty = true; msg('有尚未儲存的修改'); paintJoints(); if (anim) startTest(anim.rid, TESTS[anim.rid].indexOf(anim.t), anim.side); };
+    pane.querySelectorAll('[data-e]').forEach(i => i.oninput = () => { setv(i.dataset.e, i.value); pane.querySelector(`[data-n="${i.dataset.e}"]`).value = i.value; });
+    pane.querySelectorAll('[data-n]').forEach(i => i.oninput = () => { setv(i.dataset.n, i.value); pane.querySelector(`[data-e="${i.dataset.n}"]`).value = i.value; });
+    pane.querySelectorAll('[data-note]').forEach(t => t.oninput = () => { model.regions[t.dataset.note].note = t.value; dirty = true; msg('有尚未儲存的修改'); });
+    pane.querySelectorAll('[data-reset]').forEach(b => b.onclick = () => { model.regions[b.dataset.reset] = JSON.parse(JSON.stringify(NORMAL.regions[b.dataset.reset])); dirty = true; paintJoints(); renderPane(); msg('有尚未儲存的修改'); });
+  }
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; renderPane(); });
+function msg(t, err) { const e = document.getElementById('saveMsg'); e.textContent = t; e.className = 'msg' + (err ? ' err' : ''); }
+document.getElementById('resetAll').onclick = () => { if (!confirm('把全部部位恢復成正常數值？（按儲存才會生效）')) return; model = fill(null); dirty = true; paintJoints(); renderPane(); msg('有尚未儲存的修改'); };
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------- 載入資料 ----------
+async function boot() {
+  resize(); view('front'); loop();
+  const qs = new URLSearchParams(location.search);
+  const who = document.getElementById('who');
+  if (qs.get('demo') === '1') { who.textContent = '示範：正常參數'; renderPane(); paintJoints(); return; }
+  if (qs.get('s')) {
+    studentId = qs.get('s');
+    document.getElementById('back').href = 'coach.html'; document.getElementById('back').textContent = '回到教練後台';
+    try {
+      const cfg = window.CHANGFIT_CONFIG || {}; const sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true } });
+      const { data: ses } = await sb.auth.getSession();
+      if (!ses.session) { who.innerHTML = '<span class="err">請先從教練後台登入</span>'; renderPane(); return; }
+      const r = await sb.from('students').select('id,name,body_model').eq('id', studentId).single();
+      if (r.error) { who.innerHTML = '<span class="err">讀取失敗：' + esc(r.error.message) + (/body_model/.test(r.error.message) ? '（請先執行身體模型的資料庫更新）' : '') + '</span>'; renderPane(); return; }
+      model = fill(r.data.body_model); who.textContent = r.data.name + '（教練模式，可調整）';
+      canEdit = true; document.getElementById('editTab').style.display = '';
+      document.getElementById('saveBtn').onclick = async function () {
+        this.disabled = true; msg('儲存中…');
+        const u = await sb.from('students').update({ body_model: { ...model, updated_at: new Date().toISOString() } }).eq('id', studentId);
+        this.disabled = false;
+        if (u.error) return msg('儲存失敗：' + u.error.message, true);
+        dirty = false; msg('已儲存，學員打開自己的模型就會看到');
+      };
+    } catch (e) { who.innerHTML = '<span class="err">' + esc(e.message) + '</span>'; }
+  } else {
+    let d = null; try { d = JSON.parse(sessionStorage.getItem('cf_body') || 'null'); } catch (e) {}
+    if (d) { model = fill(d.body_model); who.textContent = (d.name || '') + ' 的身體狀態'; }
+    else who.textContent = '示範：正常參數（學員請從自己的私人連結打開）';
+  }
+  paintJoints(); renderPane();
+}
+window.__bm = { NORMAL, fill, startTest, stopTest, view, get model() { return model; }, set model(v) { model = v; paintJoints(); renderPane(); }, body, applyPose, basePose, THREE };
+boot();
+</script>
+</body>
+</html>
