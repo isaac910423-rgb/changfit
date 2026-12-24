@@ -7,17 +7,35 @@
 <meta name="description" content="chang.fit 身體翻譯員：線上身體評估、動作測試自動角度分析、矯正運動動作庫。">
 <meta property="og:title" content="chang.fit 身體評估網站">
 <meta name="theme-color" content="#6B1E2A">
-<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Noto+Serif+TC:wght@500;700;900&amp;family=Noto+Sans+TC:wght@300;400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&amp;family=Noto+Serif+TC:wght@500;700;900&amp;family=Noto+Sans+TC:wght@300;400;500;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 body{margin:0;background:#F3EDE3}
+button,a{-webkit-tap-highlight-color:rgba(107,30,42,.12);touch-action:manipulation}
+.cf-nav{flex:999 1 420px;min-width:0;display:flex;gap:2px;justify-content:flex-end}
+.cf-top{max-width:1240px;margin:0 auto;padding:14px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+@media (max-width:760px){.cf-top{padding:10px 16px 0;gap:4px 10px;justify-content:space-between}.cf-nav{order:3;flex:1 0 100%;display:grid;grid-template-columns:repeat(3,1fr);gap:0}.cf-nav button{padding:8px 2px!important;letter-spacing:.04em!important;min-height:42px!important}
+section>div[style*="padding: 96px 24px"]{padding-top:60px!important;padding-bottom:60px!important}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
-<script src="assets/3bef27f4f2b7e1cb057c807c8fda8364.js"></script>
 <script src="assets/dcad6fc8969928d28e932083f62a8ab4.js"></script>
 <script src="supabase-2.120.0.js"></script>
 <script src="config.js"></script>
 <script src="cloud.js"></script>
 <script src="morphdom-umd.min.js"></script>
 <script src="dc-lite.js"></script>
+<script>
+/* 角度分析用的 TF.js 很大（1.4 MB），按下「分析」才下載，首頁不用等 */
+window.cfLoadTf = function () {
+  if (window.tf) return Promise.resolve();
+  if (!window.__tfP) window.__tfP = new Promise(function (ok, no) {
+    var e = document.createElement('script'); e.src = 'assets/3bef27f4f2b7e1cb057c807c8fda8364.js';
+    e.onload = function () { ok(); }; e.onerror = function () { window.__tfP = null; no(new Error('分析程式下載失敗，請檢查網路後再試一次')); };
+    document.head.appendChild(e);
+  });
+  return window.__tfP;
+};
+</script>
 </head>
 <body>
 <div id="app"></div>
@@ -27,12 +45,12 @@ body{margin:0;background:#F3EDE3}
 
   <!-- ===== 頁首導覽 ===== -->
   <header style="background: #F3EDE3; border-bottom: 1px solid rgba(42,26,28,0.14)">
-    <div style="max-width: 1240px; margin: 0 auto; padding: 14px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+    <div class="cf-top">
       <button onClick="{{goHome}}" style="display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 6px 0; cursor: pointer; color: {{wine}}; min-height: 44px">
         <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="{{wine}}"></circle><circle cx="15" cy="15" r="11.5" fill="none" stroke="#F3EDE3" stroke-width="0.6"></circle><text x="15" y="20" text-anchor="middle" font-family="Cormorant Garamond, serif" font-style="italic" font-size="14" font-weight="700" fill="#F3EDE3">C</text></svg>
         <span style="font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 22px; letter-spacing: 0.2em">CHANG.FIT</span>
       </button>
-      <nav aria-label="主選單" style="flex: 999 1 420px; min-width: 0; display: flex; gap: 2px; overflow-x: auto; justify-content: flex-end">
+      <nav aria-label="主選單" class="cf-nav">
         <sc-for list="{{nav}}" as="item" hint-placeholder-count="5">
           <button onClick="{{item.go}}" style="flex: 0 0 auto; border: 0; border-bottom: 1px solid {{item.line}}; padding: 10px 14px; min-height: 44px; font: inherit; font-size: 14px; letter-spacing: 0.12em; cursor: pointer; background: transparent; color: {{item.color}}">{{item.label}}</button>
         </sc-for>
@@ -269,7 +287,7 @@ body{margin:0;background:#F3EDE3}
           <li style="border-top: 1px solid {{wine}}; padding: 24px 0; display: flex; flex-direction: column; gap: 12px">
             <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 60px; font-weight: 500; line-height: 1; color: {{wine}}">04</span>
             <strong style="font-size: 18px; font-weight: 500; letter-spacing: 0.06em">評分分級</strong>
-            <span style="color: #6E5A55; font-size: 14px; font-weight: 300">每個動作 0–5 分，找出最需要改善的部位。</span>
+            <span style="color: #6E5A55; font-size: 14px; font-weight: 300">每個動作 1–5 分，找出最需要改善的部位。</span>
           </li>
           <li style="border-top: 1px solid {{wine}}; padding: 24px 0; display: flex; flex-direction: column; gap: 12px">
             <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 60px; font-weight: 500; line-height: 1; color: {{wine}}">05</span>
@@ -296,10 +314,10 @@ body{margin:0;background:#F3EDE3}
         </div>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 28px">
           <sc-for list="{{previewCards}}" as="card" hint-placeholder-count="3">
-            <article style="display: flex; flex-direction: column; gap: 16px">
+            <article onClick="{{card.open}}" style="cursor: pointer; display: flex; flex-direction: column; gap: 16px">
               <sc-if value="{{card.video}}" hint-placeholder-val="{{ false }}">
                 <button onClick="{{card.open}}" aria-label="播放{{card.name}}示範影片" style="position: relative; display: block; width: 100%; aspect-ratio: 2.39 / 1; padding: 0; border: 0; cursor: pointer; background: {{wineDeep}}; overflow: hidden">
-                  <img src="{{card.poster}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+                  <img src="{{card.poster}}" alt="" loading="lazy" decoding="async" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
                   <span style="position: absolute; inset: 0; background: rgba(20,6,9,0.22)"></span>
                   <span style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; background: rgba(243,237,227,0.92); color: {{wine}}; display: flex; align-items: center; justify-content: center">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
@@ -361,18 +379,18 @@ body{margin:0;background:#F3EDE3}
         <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
           <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 19px; letter-spacing: 0.12em; color: {{wine}}">3D JOINT MODEL</span>
           <h2 style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: clamp(28px, 3.6vw, 42px); font-weight: 700; letter-spacing: 0.02em">一個關節動，<br>整條鏈都在動</h2>
-          <p style="margin: 0; color: #6E5A55; font-weight: 300; max-width: 30em">互動 3D 骨骼模型：拉動滑桿或播放動作模式（划船、臥推、肩推、引體向上、深蹲、骨盆旋轉、前臂旋前旋後與鎖螺絲），看相鄰關節怎麼跟著動；點任何一條肌肉，看它是主動肌（向心）還是被拉長（離心）。</p>
+          <p style="margin: 0; color: #6E5A55; font-weight: 300; max-width: 30em">互動 3D 骨骼模型：拉動滑桿或播放動作模式（划船、臥推、肩推、引體向上、深蹲、硬舉、分腿蹲、側蹲、跑步與呼吸），看相鄰關節怎麼跟著動；點任何一條肌肉，看它是主動肌（向心）還是被拉長（離心）。</p>
           <div>
             <a href="https://claude.ai/artifact/WkQZCcTd5ZA5wsBW99obUf" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; border: 1px solid {{wine}}; background: {{wine}}; border-radius: 2px; padding: 0 22px; min-height: 46px; font-size: 14px; letter-spacing: 0.16em; text-decoration: none; color: #F3EDE3">打開 3D 模型</a>
           </div>
         </div>
         <div style="flex: 1 1 420px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid {{wine}}">
           <div style="padding: 22px 12px 18px 0; display: flex; flex-direction: column; gap: 6px">
-            <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: clamp(40px, 5vw, 64px); font-weight: 500; line-height: 1; color: {{wine}}">8</span>
+            <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: clamp(40px, 5vw, 64px); font-weight: 500; line-height: 1; color: {{wine}}">9</span>
             <span style="font-size: 14px; color: #6E5A55">個關節模型，從頭頸到足踝</span>
           </div>
           <div style="padding: 22px 0 18px 12px; border-left: 1px solid rgba(42,26,28,0.14); display: flex; flex-direction: column; gap: 6px">
-            <span style="font-size: 15px; line-height: 1.6; color: #2A1A1C; font-weight: 500">橘＝主動肌（向心）<br>藍＝被拉長（離心）<br>紅＝和動作無關</span>
+            <span style="font-size: 15px; line-height: 1.6; color: #2A1A1C; font-weight: 500">橘＝主動肌（向心）<br>藍＝被拉長（離心）<br>紅＝接近原長</span>
             <span style="font-size: 14px; color: #6E5A55">肌肉顏色怎麼看</span>
           </div>
         </div>
@@ -382,26 +400,19 @@ body{margin:0;background:#F3EDE3}
     <!-- 教練簡介：酒紅底 -->
     <section style="background: {{wine}}; color: #F3EDE3">
       <div style="max-width: 1240px; margin: 0 auto; padding: 96px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 56px">
-        <div style="flex: 1 1 300px; max-width: 400px; padding: 12px; border: 1px solid rgba(243,237,227,0.35)">
-          <div style="aspect-ratio: 4 / 5; background: {{wineDeep}}; display: flex; align-items: center; justify-content: center; color: #E2CDB8; font-size: 14px; letter-spacing: 0.1em">[你的照片]</div>
-        </div>
         <div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
           <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 19px; letter-spacing: 0.12em; color: #E2CDB8">DIRECTED BY</span>
           <h2 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: clamp(46px, 5.6vw, 76px); font-weight: 500; line-height: 1">Isaac</h2>
-          <p style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 20px; font-weight: 500; line-height: 1.7; border-left: 1px solid #F3EDE3; padding-left: 20px">「[一句你的教學理念]」</p>
-          <p style="margin: 0; color: #E2CDB8; font-weight: 300; max-width: 34em">[你的資歷、證照與專長，2–3 句。]</p>
+          <p style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 20px; font-weight: 500; line-height: 1.7; border-left: 1px solid #F3EDE3; padding-left: 20px">身體翻譯員：把身體給你的警訊，翻成你看得懂的話。</p>
+          <p style="margin: 0; color: #E2CDB8; font-weight: 300; max-width: 34em">用動作測試找出哪裡動得少、哪裡在代償，再依結果安排你的矯正動作。</p>
           <div style="display: flex; flex-wrap: wrap; gap: 10px">
             <a href="https://www.instagram.com/chang.fit_/" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 2px; background: #F3EDE3; color: {{wine}}; text-decoration: none; font-size: 14px; letter-spacing: 0.12em">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
               Instagram
             </a>
-            <a href="#" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 2px; background: #F3EDE3; color: {{wine}}; text-decoration: none; font-size: 14px; letter-spacing: 0.12em">
+            <a href="https://www.youtube.com/@cwei740" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 2px; background: #F3EDE3; color: {{wine}}; text-decoration: none; font-size: 14px; letter-spacing: 0.12em">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"></rect><path d="M10 9.5v5l4.5-2.5z"></path></svg>
               YouTube
-            </a>
-            <a href="#" style="display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 2px; background: #F3EDE3; color: {{wine}}; text-decoration: none; font-size: 14px; letter-spacing: 0.12em">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>
-              Facebook
             </a>
             <button onClick="{{goAbout}}" style="min-height: 44px; padding: 0 18px; border-radius: 2px; background: transparent; color: #F3EDE3; border: 1px solid rgba(243,237,227,0.45); font: inherit; font-size: 14px; letter-spacing: 0.12em; cursor: pointer">更多關於教練 →</button>
           </div>
@@ -455,7 +466,6 @@ body{margin:0;background:#F3EDE3}
             <sc-if value="{{safetyPending}}" hint-placeholder-val="{{ false }}">
               <span style="font-size: 13px; color: #6E5A55">每一題都回答「否」再往下。</span>
             </sc-if>
-            <p style="margin: 0; font-size: 12px; letter-spacing: 0.06em; color: #6E5A55">題目正式上線前建議請醫師複核。</p>
           </div>
         </sc-if>
 
@@ -848,10 +858,10 @@ body{margin:0;background:#F3EDE3}
       </div>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 32px 24px">
         <sc-for list="{{libraryCards}}" as="card" hint-placeholder-count="6">
-          <article style="display: flex; flex-direction: column; gap: 16px">
+          <article onClick="{{card.open}}" style="cursor: pointer; display: flex; flex-direction: column; gap: 16px">
             <sc-if value="{{card.video}}" hint-placeholder-val="{{ false }}">
               <button onClick="{{card.open}}" aria-label="播放{{card.name}}示範影片" style="position: relative; display: block; width: 100%; aspect-ratio: 2.39 / 1; padding: 0; border: 0; cursor: pointer; background: {{wineDeep}}; overflow: hidden">
-                <img src="{{card.poster}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+                <img src="{{card.poster}}" alt="" loading="lazy" decoding="async" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
                 <span style="position: absolute; inset: 0; background: rgba(20,6,9,0.22)"></span>
                 <span style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 52px; height: 52px; border-radius: 50%; background: rgba(243,237,227,0.92); color: {{wine}}; display: flex; align-items: center; justify-content: center">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"></path></svg>
@@ -1067,24 +1077,28 @@ body{margin:0;background:#F3EDE3}
   <sc-if value="{{isAbout}}" hint-placeholder-val="{{ false }}">
     <section style="max-width: 1100px; margin: 0 auto; padding: 56px 24px 96px; display: flex; flex-direction: column; gap: 56px">
       <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 48px">
-        <div style="flex: 1 1 280px; max-width: 380px; padding: 12px; border: 1px solid {{wine}}">
-          <div style="aspect-ratio: 4 / 5; background: #EAE1D3; display: flex; align-items: center; justify-content: center; color: #6E5A55; font-size: 14px; letter-spacing: 0.1em">[你的照片]</div>
-        </div>
         <div style="flex: 1 1 360px; display: flex; flex-direction: column; gap: 18px">
           <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 19px; letter-spacing: 0.12em; color: {{wine}}">ABOUT</span>
           <h1 style="margin: 0; font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: clamp(52px, 6.4vw, 88px); font-weight: 500; line-height: 1; color: {{wine}}">Isaac</h1>
-          <p style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 20px; font-weight: 500">[一句話介紹你是誰、幫助什麼樣的人]</p>
+          <p style="margin: 0; font-family: 'LXGW WenKai TC', 'Noto Serif TC', serif; font-size: 20px; font-weight: 500">體能教練，也是你的「身體翻譯員」。</p>
         </div>
       </div>
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 40px">
         <div style="border-top: 1px solid {{wine}}; padding-top: 22px; display: flex; flex-direction: column; gap: 10px">
-          <strong style="font-size: 17px; font-weight: 500; letter-spacing: 0.08em">資歷與證照</strong>
-          <span style="color: #6E5A55; font-weight: 300">[證照名稱]<br>[教學年資]<br>[服務過的對象]</span>
+          <strong style="font-size: 17px; font-weight: 500; letter-spacing: 0.08em">怎麼帶你練</strong>
+          <span style="color: #6E5A55; font-weight: 300">先測試，再訓練。每堂課記錄動作重量、身體數據和測試分數，讓你看得到自己的進步。</span>
         </div>
         <div style="border-top: 1px solid {{wine}}; padding-top: 22px; display: flex; flex-direction: column; gap: 10px">
           <strong style="font-size: 17px; font-weight: 500; letter-spacing: 0.08em">我的理念</strong>
-          <span style="color: #6E5A55; font-weight: 300">[為什麼做這個評估系統，2–3 句]</span>
+          <span style="color: #6E5A55; font-weight: 300">一個關節動，整條鏈都在動。與其只看痛的地方，不如看清楚左右差在哪、是誰在幫忙代償。</span>
         </div>
+      </div>
+      <div id="privacy" style="border-top: 1px solid {{wine}}; padding-top: 22px; display: flex; flex-direction: column; gap: 8px; color: #6E5A55; line-height: 1.8">
+        <strong style="font-size: 17px; font-weight: 500; letter-spacing: 0.08em; color: #2A1A1C">隱私說明</strong>
+        <span>你拍的影片只在你的手機上分析，不會上傳。</span>
+        <span>用私人連結登入後，評估結果、上課紀錄、堂數和身體模型會存在資料庫，只有你和教練看得到。</span>
+        <span>沒有用私人連結時，評估結果只留在這次瀏覽，關掉就不見。</span>
+        <span>私人連結和密碼就是你的鑰匙，請不要轉傳。想停用連結或刪除資料，跟教練說就可以。</span>
       </div>
       <div style="display: flex; flex-direction: column; gap: 18px">
         <span style="font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 19px; letter-spacing: 0.12em; color: #6E5A55">FOLLOW</span>
@@ -1093,13 +1107,9 @@ body{margin:0;background:#F3EDE3}
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>
             <span style="display: flex; flex-direction: column"><strong style="font-weight: 500; letter-spacing: 0.08em">Instagram</strong><span style="font-size: 13px; color: #E2CDB8">@chang.fit_</span></span>
           </a>
-          <a href="#" style="display: flex; align-items: center; gap: 16px; padding: 24px; background: {{wine}}; text-decoration: none; color: #F3EDE3">
+          <a href="https://www.youtube.com/@cwei740" target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 16px; padding: 24px; background: {{wine}}; text-decoration: none; color: #F3EDE3">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="3"></rect><path d="M10 9.5v5l4.5-2.5z"></path></svg>
-            <span style="display: flex; flex-direction: column"><strong style="font-weight: 500; letter-spacing: 0.08em">YouTube</strong><span style="font-size: 13px; color: #E2CDB8">[你的頻道名稱]</span></span>
-          </a>
-          <a href="#" style="display: flex; align-items: center; gap: 16px; padding: 24px; background: {{wine}}; text-decoration: none; color: #F3EDE3">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>
-            <span style="display: flex; flex-direction: column"><strong style="font-weight: 500; letter-spacing: 0.08em">Facebook</strong><span style="font-size: 13px; color: #E2CDB8">[你的粉專名稱]</span></span>
+            <span style="display: flex; flex-direction: column"><strong style="font-weight: 500; letter-spacing: 0.08em">YouTube</strong><span style="font-size: 13px; color: #E2CDB8">@cwei740</span></span>
           </a>
         </div>
       </div>
@@ -1127,7 +1137,10 @@ body{margin:0;background:#F3EDE3}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18"></path></svg>
           </button>
         </div>
-        <video src="{{modalSrc}}" controls playsInline="{{ true }}" autoPlay="{{ true }}" style="display: block; height: min(78vh, 760px); max-width: 100%; aspect-ratio: 9 / 16; background: #000000"></video>
+        <video src="{{modalSrc}}" poster="{{modalPoster}}" controls playsInline="{{ true }}" autoPlay="{{ true }}" style="display: block; height: min(64vh, 700px); max-width: 100%; margin: 0 auto; aspect-ratio: 9 / 16; background: #000000"></video>
+        <sc-if value="{{modalHasPts}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-wrap: wrap; gap: 6px; max-width: 420px; margin: 0 auto"><sc-for list="{{modalPts}}" as="k" hint-placeholder-count="4"><span style="font-size: 14px; padding: 4px 10px; background: rgba(243,237,227,0.14); color: #F3EDE3">{{k.t}}</span></sc-for></div>
+        </sc-if>
       </div>
     </div>
   </sc-if>
@@ -1142,10 +1155,9 @@ body{margin:0;background:#F3EDE3}
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; letter-spacing: 0.14em">
         <a href="https://www.instagram.com/chang.fit_/" target="_blank" rel="noopener" style="color: #F3EDE3; text-decoration: none">Instagram</a>
-        <a href="#" style="color: #F3EDE3; text-decoration: none">YouTube</a>
-        <a href="#" style="color: #F3EDE3; text-decoration: none">Facebook</a>
-        <a href="#" style="color: #F3EDE3; text-decoration: none">隱私說明</a>
-        <a href="https://isaac910423-rgb.github.io/changfit/coach.html" style="color: #F3EDE3; text-decoration: none; padding: 2px 10px; border: 1px solid rgba(243,237,227,0.5)">教練後台</a>
+        <a href="https://www.youtube.com/@cwei740" target="_blank" rel="noopener" style="color: #F3EDE3; text-decoration: none">YouTube</a>
+        <button onClick="{{goPrivacy}}" style="color: #F3EDE3; background: none; border: 0; padding: 0; font: inherit; letter-spacing: inherit; cursor: pointer">隱私說明</button>
+        <a href="coach.html" style="color: #F3EDE3; text-decoration: none; padding: 2px 10px; border: 1px solid rgba(243,237,227,0.5)">教練後台</a>
       </div>
     </div>
   </footer>
@@ -1157,6 +1169,25 @@ class Component extends DCLogic {
   // 學員私人檔案：只有公開網站載入 ChangfitCloud；設計畫布裡沒有，這些功能會自動隱藏
   componentDidMount() {
     var c = window.ChangfitCloud, me = this;
+    (function () {
+      var orig = me.setState, pop = false;
+      var key = function (s) { return { cf: 1, screen: s.screen || 'home', step: s.step || 0, video: s.videoOpen || null }; };
+      try { history.scrollRestoration = 'manual'; history.replaceState(key(me.state || {}), ''); } catch (e) { return; }
+      me.setState = function (p) {
+        var a = key(me.state || {}); orig.call(me, p); var b = key(me.state || {});
+        if (pop || (a.screen === b.screen && a.step === b.step && a.video === b.video)) return;
+        try {
+          if (a.video && !b.video && a.screen === b.screen && history.state && history.state.video) { history.back(); return; }
+          a.y = me._y != null ? me._y : window.scrollY; history.replaceState(a, ''); history.pushState(b, '');
+        } catch (e) {}
+      };
+      window.addEventListener('popstate', function (e) {
+        var s = e.state; if (!s || !s.cf) return;
+        var stay = (me.state.screen || 'home') === s.screen && (me.state.step || 0) === s.step;
+        pop = true; orig.call(me, { screen: s.screen, step: s.step, videoOpen: s.video }); pop = false;
+        if (!stay) setTimeout(function () { window.scrollTo(0, s.y || 0); }, 30);
+      });
+    })();
     if (c && c.onCode) {
       c.onCode(function () {
         var pr = me.state.prof || {};
@@ -1454,12 +1485,12 @@ class Component extends DCLogic {
         tiltHasRes: v.auto === 'tilt' && !!ana['test-pelvis-tilt'], busy: !!a.busy, hasErr: !!a.err && !a.busy, err: a.err || '',
         hasRes: !!a.res && !a.busy, res: viewRes(a.res) || {}, progText: a.msg || '準備中…', progW: Math.round((a.p || 0) * 100) + '%',
         analyze: function () {
-          if (!window.IsaacPose || !window.tf) { setAna(v.id, { err: '分析程式還沒載入完成，請稍候再按一次' }); return; }
-          setAna(v.id, { busy: true, p: 0, msg: '準備中…', err: '', res: null });
-          window.IsaacPose.analyze(myUrl, v.id, {
+          if (!window.IsaacPose) { setAna(v.id, { err: '分析程式還沒載入完成，請重新整理頁面再試一次' }); return; }
+          setAna(v.id, { busy: true, p: 0, msg: window.tf ? '準備中…' : '第一次使用，下載分析程式中（約 15 MB，建議用 Wi-Fi）…', err: '', res: null });
+          window.cfLoadTf().then(function () { return window.IsaacPose.analyze(myUrl, v.id, {
             modelUrl: POSE_MODEL.modelUrl, weightUrls: POSE_MODEL.weightUrls,
             onProgress: function (p, msg) { setAna(v.id, { p: p, msg: msg }); }
-          }).then(function (r) {
+          }); }).then(function (r) {
             var keep = { labels: r.labels, left: r.left, right: r.right, diff: r.diff, level: r.level, verdict: r.verdict,
               extra: r.extra, snapL: r.snapL, snapR: r.snapR, interp: r.interp, score: r.score };
             setAna(v.id, { busy: false, res: keep });
@@ -1520,8 +1551,9 @@ class Component extends DCLogic {
     var testGroups = TEST_CATS.map(function (c) {
       return { name: c[1], en: c[2], items: testCards.filter(function (t) { return t.cat === c[0]; }) };
     });
+    var KEY_POINTS = {"side": ["手肘頂地、身體上移", "拿掉側彎、頭擺正", "脊椎保持直的", "肩胛下角不凸起", "肩關節前後都有張力"], "plank": ["頸椎固定、下巴收", "肩胛骨往前推", "骨盆後傾、核心出力", "穩定後膝蓋離地", "頭部不要掉下去"], "deadbug": ["腳抬到 90/90", "吐氣到底、腹側出力", "腳跟往下踩地板", "腰懸空就別伸太低", "加上對側手腳延伸", "不要硬壓腰椎"], "thoracic": ["側躺、雙膝對齊", "拿掉側彎", "做胸椎旋轉", "放輕鬆、深呼吸", "吐氣時轉"], "bridge2": ["吐氣、腹部兩側出力", "骨盆後傾", "脊椎一節一節離地", "身體與大腿一直線", "檢查髖部是否平行", "力量集中在臀部"], "bridge1": ["單腳踢出去", "兩側大腿平行", "骨盆穩定不旋轉", "腿後負擔變重", "換腳再做"], "hiprot": ["側躺、膝間夾滾筒", "轉肚臍帶膝蓋前推", "轉肚臍拉回來", "大腿內側＋屁股外側", "錯誤：小腿踢出去"], "quadhip": ["四足跪、膝下墊磚", "雙腳夾滾筒", "大腿平行、移動膝蓋", "骨盆不左右位移", "大腿內側＋屁股外側"], "rollbridge": ["屁股推上、髖伸做好", "滾筒滾到小腿段", "屈膝勾回、骨盆伸直", "出力：大腿後側中段", "只有膝窩出力＝骨盆掉了"], "msquat": ["腳尖墊起來", "膝蓋往兩側打開", "屁股順勢往下", "大腿內側＋屁股"], "hiprotcc": ["足弓踩扁", "膝蓋微彎朝前", "膝蓋對二三腳趾", "臀＋內收輪流出力", "用肚臍帶動骨盆"], "splitsquat": ["後腳離地", "膝蓋前移帶轉", "膝蓋後移帶轉", "肚臍帶動骨盆"]};
     var videoCard = function (v) {
-      return { region: v.region, key: v.key, name: v.name, desc: '教練示範影片・附字幕', dur: v.dur, poster: v.poster,
+      return { region: v.region, key: v.key, name: v.name, desc: (KEY_POINTS[v.id] || []).slice(0, 2).join('・') || '教練示範影片・附字幕', dur: v.dur, poster: v.poster,
         video: true, noVideo: false, open: function () { self.setState({ videoOpen: v.id }); } };
     };
     var allCards = VIDEO_LIST.map(videoCard);
@@ -1777,7 +1809,7 @@ class Component extends DCLogic {
       prev: function () {
         if (st.step <= 0) { self.setState({ screen: 'home' }); } else { self.setState({ step: st.step - 1 }); }
       },
-      goHome: go('home'), goAssess: go('assess'), goLibrary: go('library'), goRecord: go('record'), goBody: function () { var pf = st.prof || {}; try { sessionStorage.setItem('cf_body', JSON.stringify({ name: pf.name || '', body_model: pf.bodyModel || null })); } catch (e) {} location.href = 'body.html'; }, goAbout: go('about'), goRom: go('rom'),
+      goHome: go('home'), goAssess: go('assess'), goLibrary: go('library'), goRecord: go('record'), goPrivacy: function () { self.setState({ screen: 'about', videoOpen: null }); setTimeout(function () { var e = document.getElementById('privacy'); if (e) e.scrollIntoView(); }, 60); }, goBody: function () { var pf = st.prof || {}; try { sessionStorage.setItem('cf_body', JSON.stringify({ name: pf.name || '', body_model: pf.bodyModel || null })); } catch (e) {} location.href = 'body.html'; }, goAbout: go('about'), goRom: go('rom'),
       previewCards: previewCards, testCards: testCards, testGroups: testGroups,
       caseFindings: caseFindings,
       bodyParts: bodyParts, bodySummary: pickedList.length ? pickedList.join('、') : '尚未選擇',
@@ -1787,7 +1819,8 @@ class Component extends DCLogic {
         self.setState({ screen: 'assess', step: 0 });
         try { window.scrollTo(0, 0); } catch (e) {}
       },
-      videoOpen: !!openId,
+      videoOpen: !!openId, modalHasPts: !!(openId && KEY_POINTS[openId]), modalPts: ((openId && KEY_POINTS[openId]) || []).map(function (t, i) { return { t: (i + 1) + '. ' + t }; }),
+      modalPoster: openId ? VIDEOS[openId].poster : '',
       modalSrc: openId ? VIDEOS[openId].src : '',
       modalName: openId ? VIDEOS[openId].name : '', modalRegion: openId ? VIDEOS[openId].region : '',
       closeVideo: function () { self.setState({ videoOpen: null }); },

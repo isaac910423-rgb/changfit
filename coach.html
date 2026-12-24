@@ -59,13 +59,14 @@
 </head>
 <body>
 <header>
-  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/23-A</small></span>
+  <span class="brand">CHANG.FIT 教練管理 <small style="font-size:11px;color:var(--mute);letter-spacing:0">版本 12/24-A</small></span>
   <span class="row" style="gap:12px"><a class="btn small ghost" href="./" style="min-height:36px">回到網站首頁</a><span id="who" class="muted"></span></span>
 </header>
 <main id="app"><p class="muted">載入中…</p></main>
 <script src="supabase-2.120.0.js"></script>
 <script src="config.js"></script>
 <script src="qrcode-1.4.4.js"></script>
+<script src="body-data.js?v=1224"></script>
 <script>
 (function () {
   'use strict';
@@ -77,7 +78,9 @@
   var cfg = window.CHANGFIT_CONFIG;
   var sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
   var app = document.getElementById('app'), who = document.getElementById('who');
+  function net(t) { return /load failed|failed to fetch|networkerror/i.test(t || '') ? '連不到資料庫。請先檢查網路；如果超過一週沒使用，資料庫可能自動暫停了，到 supabase.com 按 Restore project，等 2–5 分鐘再試。' : t; }
   function showFatal(msg) {
+    msg = net(msg);
     var box = document.getElementById('fatal');
     if (!box) { box = document.createElement('div'); box.id = 'fatal'; box.setAttribute('role', 'alert');
       box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:20;background:#8A1C1C;color:#fff;padding:14px 16px;font-size:14px;line-height:1.6;white-space:pre-wrap';
@@ -109,59 +112,78 @@
       var em = document.getElementById('em').value.trim();
       if (!em) return;
       this.disabled = true;
-      sb.auth.signInWithOtp({ email: em, options: { emailRedirectTo: location.href.split('#')[0] } }).then(function (r) {
-        viewLogin(r.error ? { err: true, text: '寄送失敗：' + r.error.message } : { text: '已寄出，請到 ' + em + ' 收信並點連結（可能在垃圾郵件匣）。' });
+      sb.auth.signInWithOtp({ email: em, options: { emailRedirectTo: location.origin + location.pathname } }).then(function (r) {
+        viewLogin(r.error ? { err: true, text: '寄送失敗：' + net(r.error.message) } : { text: '已寄出，請到 ' + em + ' 收信並點連結（可能在垃圾郵件匣）。' });
       });
     };
   }
 
   // ---------- 主畫面 ----------
+  // 一次最多回 1000 筆，超過要分頁拿，不然堂數會算錯
+  async function allRows(make) {
+    var out = [];
+    for (var from = 0; ; from += 1000) {
+      var r = await make().range(from, from + 999);
+      if (r.error) throw r.error;
+      out = out.concat(r.data || []);
+      if (!r.data || r.data.length < 1000) return out;
+    }
+  }
   async function loadStudents() {
-    var r = await sb.from('students').select('id,name,note,created_at,consent_at,pool_id').order('created_at', { ascending: false });
-    S.students = r.data || [];
-    var a = await sb.from('assessments').select('student_id,created_at').order('created_at', { ascending: false });
-    var last = {}; (a.data || []).forEach(function (x) { if (!last[x.student_id]) last[x.student_id] = x.created_at; });
+    var got = await Promise.all([
+      sb.from('students').select('id,name,note,created_at,consent_at,pool_id').order('created_at', { ascending: false }),
+      allRows(function () { return sb.from('assessments').select('id,student_id,created_at').order('created_at', { ascending: false }).order('id'); }),
+      allRows(function () { return sb.from('session_ledger').select('id,pool_id,student_id,delta').order('id'); }),
+      loadSessions()
+    ]);
+    if (got[0].error) throw got[0].error;
+    S.students = got[0].data || [];
+    var last = {}; got[1].forEach(function (x) { if (!last[x.student_id]) last[x.student_id] = x.created_at; });
     S.students.forEach(function (s) { s.last = last[s.id] || null; });
     // 堂數以「堂數帳戶」計算：共用課程的學員指向同一個帳戶（pool）
-    var l = await sb.from('session_ledger').select('pool_id,student_id,delta');
-    var rem = {}, has = {}; (l.data || []).forEach(function (x) { var k = x.pool_id || x.student_id; rem[k] = (rem[k] || 0) + x.delta; has[k] = true; });
+    var rem = {}, has = {}; got[2].forEach(function (x) { var k = x.pool_id || x.student_id; rem[k] = (rem[k] || 0) + x.delta; has[k] = true; });
     S.students.forEach(function (s) { s.pool = s.pool_id || s.id; s.remaining = rem[s.pool] || 0; s.hasCredits = !!has[s.pool]; });
     S.students.forEach(function (s) { s.partners = S.students.filter(function (o) { return o.id !== s.id && o.pool === s.pool; }); });
-    await loadSessions();
   }
   async function loadSessions() {
-    var r = await sb.from('class_sessions').select('*').eq('closed', false).gt('expires_at', new Date().toISOString()).order('starts_at', { ascending: false });
-    S.sessions = r.data || [];
-    S.sesAtt = {};
     var t0 = new Date(Date.now() + 8 * 3600e3); t0 = new Date(Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth(), t0.getUTCDate()) - 8 * 3600e3);
-    var td = await sb.from('attendance').select('id,student_id,method,created_at').gte('created_at', t0.toISOString()).order('created_at');
-    S.today = td.data || [];
+    var got = await Promise.all([
+      sb.from('class_sessions').select('*').eq('closed', false).gt('expires_at', new Date().toISOString()).order('starts_at', { ascending: false }),
+      sb.from('attendance').select('id,student_id,method,created_at').gte('created_at', t0.toISOString()).order('created_at')
+    ]);
+    S.sessions = got[0].data || []; S.today = got[1].data || [];
+    var att = {};
     if (S.sessions.length) {
       var a = await sb.from('attendance').select('id,student_id,session_id,method,created_at').in('session_id', S.sessions.map(function (x) { return x.id; })).order('created_at');
-      (a.data || []).forEach(function (x) { (S.sesAtt[x.session_id] = S.sesAtt[x.session_id] || []).push(x); });
+      (a.data || []).forEach(function (x) { (att[x.session_id] = att[x.session_id] || []).push(x); });
     }
+    S.sesAtt = att;
   }
   function nameOf(id) { var s = S.students.filter(function (x) { return x.id === id; })[0]; return s ? s.name : '（已刪除）'; }
   function qrSvg(text) { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); }
   function checkinUrl(code) { return siteBase + '#checkin=' + code; }
   async function selectStudent(id) {
+    var me = S.students.filter(function (x) { return x.id === id; })[0], ask = (S.ask = (S.ask || 0) + 1);
+    var btn = document.querySelector('.student[data-id="' + id + '"]'); if (btn) btn.style.opacity = '.5';
+    var g = await Promise.all([
+      sb.from('plans').select('*').eq('student_id', id).maybeSingle(),
+      sb.from('assessments').select('*').eq('student_id', id).order('created_at', { ascending: false }),
+      sb.from('attendance').select('id,session_id,method,created_at').eq('student_id', id).order('created_at', { ascending: false }).limit(60),
+      sb.from('session_ledger').select('*').eq('pool_id', me ? me.pool : id).order('created_at', { ascending: false }),
+      sb.from('session_logs').select('*').eq('student_id', id).order('log_date', { ascending: false }).order('created_at', { ascending: false }),
+      sb.from('students').select('body_model').eq('id', id).single()
+    ]);
+    if (ask !== S.ask) return;   // 連點兩位學員時，只顯示最後點的那位
+    if (btn) btn.style.opacity = '';
+    var bad = g[0].error || g[1].error || g[2].error || g[3].error;
+    if (bad) return flash('讀取失敗：' + net(bad.message), true);
+    var att = g[2].data || [], ses = {}, ids = att.map(function (x) { return x.session_id; }).filter(Boolean);
+    if (ids.length) { var cs = await sb.from('class_sessions').select('id,title').in('id', ids); (cs.data || []).forEach(function (x) { ses[x.id] = x.title; }); if (ask !== S.ask) return; }
+    att.forEach(function (x) { x.title = ses[x.session_id] || (x.method === 'coach' ? '教練幫忙簽到' : x.method === 'paper' ? '紙本簽到' : '上課'); });
     S.sel = id; S.notice = null; S.msg = '';
-    var p = await sb.from('plans').select('*').eq('student_id', id).maybeSingle();
-    S.plan = p.data || { student_id: id, items: [], note: '' };
-    var a = await sb.from('assessments').select('*').eq('student_id', id).order('created_at', { ascending: false });
-    S.assess = a.data || [];
-    var t = await sb.from('attendance').select('id,session_id,method,created_at').eq('student_id', id).order('created_at', { ascending: false }).limit(60);
-    S.att = t.data || [];
-    var ses = {}; var ids = S.att.map(function (x) { return x.session_id; }).filter(Boolean);
-    if (ids.length) { var cs = await sb.from('class_sessions').select('id,title').in('id', ids); (cs.data || []).forEach(function (x) { ses[x.id] = x.title; }); }
-    S.att.forEach(function (x) { x.title = ses[x.session_id] || (x.method === 'coach' ? '教練幫忙簽到' : '上課'); });
-    var me = S.students.filter(function (x) { return x.id === id; })[0];
-    var lg = await sb.from('session_ledger').select('*').eq('pool_id', me ? me.pool : id).order('created_at', { ascending: false });
-    S.ledger = lg.data || [];
-    var gl = await sb.from('session_logs').select('*').eq('student_id', id).order('log_date', { ascending: false }).order('created_at', { ascending: false });
-    var bmr = await sb.from('students').select('body_model').eq('id', id).single();
-    S.bodyErr = !!bmr.error; S.body = bmr.error ? null : bmr.data.body_model;
-    S.logs = gl.error ? null : (gl.data || []); S.draft = null; S.draftLocked = true; S.editId = null;
+    S.plan = g[0].data || { student_id: id, items: [], note: '' }; S.assess = g[1].data || []; S.att = att; S.ledger = g[3].data || [];
+    S.bodyErr = !!g[5].error; S.body = g[5].error ? null : g[5].data.body_model;
+    S.logs = g[4].error ? null : (g[4].data || []); S.draft = null; S.draftLocked = true; S.editId = null;
     render();
   }
   function current() { return S.students.filter(function (s) { return s.id === S.sel; })[0]; }
@@ -255,24 +277,12 @@
   }
 
   // ---------- 身體狀態模型 ----------
-  var BODY_NORMAL = {"version":1,"regions":{"thoracic":{"rot_r":45,"rot_l":45,"side_r":25,"side_l":25,"flex":35,"ext":20,"b_rot":0,"b_side":0,"note":""},"pelvis":{"rot_r":25,"rot_l":25,"ant":25,"post":30,"shift_r":50,"shift_l":50,"b_tilt":0,"b_rot":0,"b_shift":0,"note":""},"shoulder":{"R":{"flex":180,"abd":180,"ext":50,"ir":70,"er":90,"b_rot":0,"b_prot":0},"L":{"flex":180,"abd":180,"ext":50,"ir":70,"er":90,"b_rot":0,"b_prot":0},"note":""},"forearm":{"R":{"pro":80,"sup":85},"L":{"pro":80,"sup":85},"note":""},"hip":{"R":{"flex":120,"ext":20,"abd":45,"add":30,"ir":45,"er":45,"b_rot":0},"L":{"flex":120,"ext":20,"abd":45,"add":30,"ir":45,"er":45,"b_rot":0},"note":""},"knee":{"R":{"flex":145,"ext":5,"b_valgus":0},"L":{"flex":145,"ext":5,"b_valgus":0},"note":""},"ankle":{"R":{"df":20,"pf":50,"inv":25,"ev":15,"b_arch":0},"L":{"df":20,"pf":50,"inv":25,"ev":15,"b_arch":0},"note":""}}};
-  var BODY_NAMES = { thoracic: '胸椎', pelvis: '骨盆', shoulder: '肩', forearm: '前臂', hip: '髖', knee: '膝', ankle: '足踝' };
-  function bodyDiffs(bm) {
-    var out = [];
-    if (!bm || !bm.regions) return out;
-    Object.keys(BODY_NORMAL.regions).forEach(function (rid) {
-      var n = BODY_NORMAL.regions[rid], m = bm.regions[rid] || {};
-      var cmp = function (nn, mm, pre) { Object.keys(nn).forEach(function (k) { if (k === 'note' || typeof nn[k] !== 'number') return; if (mm && typeof mm[k] === 'number' && mm[k] !== nn[k]) out.push(pre + BODY_NAMES[rid]); }); };
-      if (n.R) { cmp(n.R, m.R, '右'); cmp(n.L, m.L, '左'); } else cmp(n, m, '');
-      if (m.note) out.push(BODY_NAMES[rid] + '有備註');
-    });
-    return out.filter(function (x, i, a) { return a.indexOf(x) === i; });
-  }
+  function bodyDiffs(bm) { return bm ? window.BodyData.diffs(bm) : []; }
   function bodyCard(st) {
     if (S.bodyErr) return '<div class="card"><h2 style="font-size:20px">身體狀態模型</h2><p class="err" style="margin:0">請先到 Supabase 執行「身體模型」的資料庫更新（sql.html?f=5）。</p></div>';
     var d = bodyDiffs(S.body);
-    return '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2 style="font-size:20px">身體狀態模型</h2><span class="muted">' + (S.body && S.body.updated_at ? '最後調整 ' + fmt(S.body.updated_at) : '目前是正常參數') + '</span></div>' +
-      '<p style="margin:0">' + (d.length ? '和正常不同的部位：' + esc(d.join('、')) : '全部是正常參數。測試後在模型裡調整受限的角度和站姿偏向。') + '</p>' +
+    return '<div class="card" style="display:flex;flex-direction:column;gap:10px"><div class="row" style="justify-content:space-between"><h2 style="font-size:20px">身體狀態模型</h2><span class="muted">' + (S.body && S.body.updated_at ? '最後調整 ' + fmt(S.body.updated_at) : (S.body && window.BodyData.diffs(S.body).length ? '' : '目前是標準值')) + '</span></div>' +
+      '<p style="margin:0">' + (d.length ? '和正常不同的部位：' + esc(d.join('、')) : '全部是標準值。測試後在模型裡調整受限的角度和站姿偏向。') + '</p>' +
       '<div class="row"><a class="button" href="body.html?s=' + st.id + '" style="display:inline-block;padding:10px 16px;background:var(--wine);color:#fff;text-decoration:none;border-radius:4px">打開 3D 身體模型（可調整）</a></div></div>';
   }
   function creditCard(st) {
@@ -404,7 +414,7 @@
       var r;
       try { r = await withTimeout(sb.rpc('coach_start_session', { p_title: document.getElementById('ct').value.trim(), p_hours: +document.getElementById('ch').value }), '開始上課'); }
       catch (e) { return showFatal(e.message); }
-      if (r.error) return showFatal('開始上課失敗：' + r.error.message + (r.error.hint ? '\n' + r.error.hint : ''));
+      if (r.error) return showFatal('開始上課失敗：' + net(r.error.message) + (r.error.hint ? '\n' + r.error.hint : ''));
       await loadSessions(); S.msg = ''; render();
     };
     var rs = document.getElementById('refreshSes'); if (rs) rs.onclick = async function () { await loadStudents(); render(); };
@@ -412,7 +422,7 @@
       b.onclick = async function () {
         if (!confirm('結束後學員就不能再用這組簽到碼簽到。確定嗎？')) return;
         var r = await sb.from('class_sessions').update({ closed: true }).eq('id', b.getAttribute('data-close'));
-        if (r.error) return flash('失敗：' + r.error.message, true);
+        if (r.error) return flash('失敗：' + net(r.error.message), true);
         S.full = null; await loadSessions(); render();
       };
     });
@@ -430,7 +440,7 @@
       var r;
       try { r = await withTimeout(sb.rpc('coach_create_student', { p_name: name, p_note: note }), '建立學員'); }
       catch (e) { return showFatal(e.message); }
-      if (r.error) return showFatal('建立失敗：' + r.error.message + (r.error.hint ? '\n' + r.error.hint : ''));
+      if (r.error) return showFatal('建立失敗：' + net(r.error.message) + (r.error.hint ? '\n' + r.error.hint : ''));
       await loadStudents(); await selectStudent(r.data.id); S.notice = { token: r.data.token, pin: r.data.pin }; S.msg = ''; render();
     };
     var st = current(); if (!st) return;
@@ -438,26 +448,26 @@
     if (cp) cp.onclick = function () { navigator.clipboard.writeText(shareText(st.name, S.notice)).then(function () { cp.textContent = '已複製'; }); };
     document.getElementById('saveInfo').onclick = async function () {
       var r = await sb.from('students').update({ name: document.getElementById('en').value.trim() || st.name, note: document.getElementById('eno').value.trim() }).eq('id', st.id);
-      if (r.error) return flash('儲存失敗：' + r.error.message, true);
+      if (r.error) return flash('儲存失敗：' + net(r.error.message), true);
       await loadStudents(); flash('已儲存');
     };
     document.getElementById('reset').onclick = async function () {
       if (!confirm('重新產生後，' + st.name + ' 舊的連結和密碼會立刻失效。確定嗎？')) return;
       var r = await sb.rpc('coach_reset_link', { p_student: st.id });
-      if (r.error) return flash('失敗：' + r.error.message, true);
+      if (r.error) return flash('失敗：' + net(r.error.message), true);
       S.notice = { token: r.data.token, pin: r.data.pin }; S.msg = ''; render();
     };
     document.getElementById('delStu').onclick = async function () {
       var t = prompt('刪除後這位學員的檔案、菜單、所有評估都會消失，無法復原。\n請輸入學員名字「' + st.name + '」確認：');
       if (t !== st.name) return;
       var r = await sb.from('students').delete().eq('id', st.id);
-      if (r.error) return flash('刪除失敗：' + r.error.message, true);
+      if (r.error) return flash('刪除失敗：' + net(r.error.message), true);
       S.sel = null; await loadStudents(); flash('已刪除');
     };
     document.getElementById('addCredit').onclick = async function () {
       var n = parseInt(document.getElementById('cd').value, 10); if (!n) return;
       var r = await sb.from('session_ledger').insert({ student_id: st.id, delta: n, kind: n > 0 ? 'buy' : 'adjust', note: document.getElementById('cn').value.trim() || (n > 0 ? '買 ' + n + ' 堂' : '調整') });
-      if (r.error) return flash('失敗：' + r.error.message, true);
+      if (r.error) return flash('失敗：' + net(r.error.message), true);
       await loadStudents(); await selectStudent(st.id);
     };
     var shb = document.getElementById('share');
@@ -466,20 +476,20 @@
       var other = S.students.filter(function (o) { return o.id === w; })[0];
       if (!confirm(st.name + ' 和 ' + other.name + ' 設為共用課程後，兩人的剩餘堂數會合併成一份（' + st.remaining + ' + ' + other.remaining + ' = ' + (st.remaining + other.remaining) + ' 堂），之後誰上課都從這份扣。確定嗎？')) return;
       var r = await sb.rpc('coach_share_pool', { p_student: st.id, p_with: w });
-      if (r.error) return flash('設定失敗：' + r.error.message, true);
+      if (r.error) return flash('設定失敗：' + net(r.error.message), true);
       await loadStudents(); await selectStudent(st.id); flash(st.name + ' 和 ' + other.name + ' 已經共用課程，剩 ' + r.data.remaining + ' 堂');
     };
     var ush = document.getElementById('unshare');
     if (ush) ush.onclick = async function () {
       if (!confirm('取消後，' + st.name + ' 會變成自己的堂數（從 0 開始），目前剩下的堂數留給其他共用的學員。確定嗎？')) return;
       var r = await sb.rpc('coach_unshare_pool', { p_student: st.id });
-      if (r.error) return flash('取消失敗：' + r.error.message, true);
+      if (r.error) return flash('取消失敗：' + net(r.error.message), true);
       await loadStudents(); await selectStudent(st.id); flash('已取消共用');
     };
     document.getElementById('coachCheck').onclick = async function () {
       var open = S.sessions[0];
       var r = await sb.rpc('coach_checkin', { p_student: st.id, p_session: open ? open.id : null });
-      if (r.error) return flash('簽到失敗：' + r.error.message, true);
+      if (r.error) return flash('簽到失敗：' + net(r.error.message), true);
       await loadStudents(); await selectStudent(st.id);
       flash(r.data.already ? st.name + ' 這堂已經簽過了' : st.name + ' 簽到完成' + (current().hasCredits ? '，剩 ' + r.data.remaining + ' 堂' : ''));
     };
@@ -487,7 +497,7 @@
       b.onclick = async function () {
         if (!confirm('刪除這筆出席紀錄？扣掉的堂數會退回。')) return;
         var r = await sb.from('attendance').delete().eq('id', b.getAttribute('data-del-att'));
-        if (r.error) return flash('刪除失敗：' + r.error.message, true);
+        if (r.error) return flash('刪除失敗：' + net(r.error.message), true);
         await loadStudents(); await selectStudent(st.id);
       };
     });
@@ -509,7 +519,7 @@
         this.disabled = true;
         var r = S.editId ? await sb.from('session_logs').update({ log_date: d.date, data: data }).eq('id', S.editId)
                          : await sb.from('session_logs').insert({ student_id: st.id, log_date: d.date, data: data });
-        if (r.error) { this.disabled = false; return flash('儲存失敗：' + r.error.message, true); }
+        if (r.error) { this.disabled = false; return flash('儲存失敗：' + net(r.error.message), true); }
         var was = S.editId; await selectStudent(st.id); flash(was ? '已修改 ' + d.date + ' 的紀錄' : '已儲存 ' + d.date + ' 的紀錄，學員的進步圖表會自動更新');
       };
       var lc = document.getElementById('logCancel'); if (lc) lc.onclick = function () { S.editId = null; S.draft = null; S.draftLocked = true; render(); };
@@ -520,7 +530,7 @@
         b.onclick = async function () {
           if (!confirm('刪除這筆上課紀錄？')) return;
           var r = await sb.from('session_logs').delete().eq('id', b.getAttribute('data-log-del'));
-          if (r.error) return flash('刪除失敗：' + r.error.message, true);
+          if (r.error) return flash('刪除失敗：' + net(r.error.message), true);
           await selectStudent(st.id);
         };
       });
@@ -540,14 +550,14 @@
     document.getElementById('savePlan').onclick = async function () {
       var row = { student_id: st.id, items: readItems().filter(function (x) { return x.name; }), note: document.getElementById('pn').value.trim(), updated_at: new Date().toISOString() };
       var r = await sb.from('plans').upsert(row);
-      if (r.error) return flash('儲存失敗：' + r.error.message, true);
+      if (r.error) return flash('儲存失敗：' + net(r.error.message), true);
       S.plan = row; flash('菜單已儲存，學員重新打開網站就看得到。');
     };
     Array.prototype.forEach.call(document.querySelectorAll('[data-del-assess]'), function (b) {
       b.onclick = async function () {
         if (!confirm('刪除這筆評估紀錄？')) return;
         var r = await sb.from('assessments').delete().eq('id', b.getAttribute('data-del-assess'));
-        if (r.error) return flash('刪除失敗：' + r.error.message, true);
+        if (r.error) return flash('刪除失敗：' + net(r.error.message), true);
         await selectStudent(st.id);
       };
     });
@@ -557,18 +567,18 @@
     if (!session) return viewLogin();
     who.innerHTML = esc(session.user.email) + '　<button class="small ghost" id="out">登出</button>';
     document.getElementById('out').onclick = function () { sb.auth.signOut().then(function () { location.reload(); }); };
+    app.innerHTML = '<p class="muted" style="padding:30px 0;text-align:center">讀取學員資料中…</p>';
     var c = await sb.rpc('is_coach');
-    if (c.error || !c.data) {
+    if (c.error) return showFatal('讀取失敗：' + net(c.error.message));
+    if (!c.data) {
       app.innerHTML = '<div class="card" style="max-width:520px;margin:40px auto"><h1 style="font-size:22px">沒有教練權限</h1><p class="muted">' + esc(session.user.email) + ' 不在教練名單裡。請用教練的信箱登入。</p></div>';
       return;
     }
     var missing = [];
     var checks = [['students', 'students'], ['plans', 'plans'], ['assessments', 'assessments'], ['class_sessions', 'class_sessions'], ['attendance', 'attendance'], ['session_ledger', 'session_ledger']];
-    for (var i = 0; i < checks.length; i++) {
-      var q = await sb.from(checks[i][0]).select('*').limit(1);
-      if (q.error) missing.push(checks[i][1] + '（' + [q.error.code, q.error.message].filter(Boolean).join(' ') + '）');
-    }
-    var pc = await sb.from('students').select('pool_id').limit(1);
+    var qs = await Promise.all(checks.map(function (k) { return sb.from(k[0]).select('*').limit(1); }).concat([sb.from('students').select('pool_id').limit(1)]));
+    var pc = qs.pop();
+    qs.forEach(function (q, i) { if (q.error) missing.push(checks[i][1] + '（' + [q.error.code, net(q.error.message)].filter(Boolean).join(' ') + '）'); });
     if (pc.error && !missing.length) missing.push('共用課程欄位 pool_id（' + [pc.error.code, pc.error.message].filter(Boolean).join(' ') + '）：請執行 12/04 的資料庫更新');
     if (missing.length) {
       app.innerHTML = '<div class="card" style="max-width:620px;margin:30px auto;display:flex;flex-direction:column;gap:10px"><h1 style="font-size:22px">資料庫設定還沒完成</h1>' +
@@ -578,7 +588,10 @@
         '<a class="btn ghost" href="https://raw.githubusercontent.com/isaac910423-rgb/changfit/main/supabase/schema.sql" target="_blank" rel="noopener">打開資料庫設定全文（全選複製）</a></div>';
       return;
     }
-    await loadStudents(); render();
+    try { await loadStudents(); } catch (e) { return showFatal('讀取失敗：' + net(e.message)); }
+    render();
+    var back = new URLSearchParams(location.search).get('s');   // 從身體模型頁回來：直接打開同一位學員
+    if (back && S.students.some(function (x) { return x.id === back; })) selectStudent(back);
   }
   var started = false;
   sb.auth.onAuthStateChange(function (ev, session) {
